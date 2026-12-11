@@ -1,0 +1,174 @@
+import LeaVenTex.Document
+
+namespace LeaVenTex
+
+open Lean
+
+namespace Cli
+
+structure CliOptions where
+  input : Option String := none
+  output : Option String := none
+  cfg : Config := {}
+  stdout : Bool := false
+  help : Bool := false
+
+def helpText : String :=
+  String.intercalate "\n" [
+    "LeaVenTex - a Lean 4 to LaTeX converter",
+    "",
+    "Usage:",
+    "  leaventex <input.lean> [options]",
+    "",
+    "Options:",
+    "  -o, --output <file>     Write LaTeX to <file> (default: <input>.tex)",
+    "      --stdout            Write LaTeX to standard output",
+    "      --theorems-only     Include only theorems (the default)",
+    "      --definitions       Also include definitions, axioms and opaque declarations",
+    "      --include-proofs    Include original Lean proofs and a source appendix",
+    "      --standalone        Emit a complete document with preamble and \\begin{document}",
+    "      --fallback <mode>   Unknown-constant policy: name (default), placeholder, error",
+    "  -h, --help              Show this help",
+    "",
+    "Exit codes:",
+    "  0  success",
+    "  1  usage error",
+    "  2  Lean parse or elaboration error",
+    "  3  rendering error (for example --fallback=error)",
+    "  4  input/output error"
+  ]
+
+def parseFallback (s : String) : Except String FallbackMode :=
+  match s with
+  | "name" => .ok .name
+  | "placeholder" => .ok .placeholder
+  | "error" => .ok .error
+  | _ => .error s!"unknown fallback mode '{s}' (expected name, placeholder or error)"
+
+partial def parseArgs (args : List String) (opts : CliOptions) : Except String CliOptions :=
+  match args with
+  | [] => .ok opts
+  | "--help" :: _ | "-h" :: _ => .ok { opts with help := true }
+  | "-o" :: output :: rest | "--output" :: output :: rest =>
+    parseArgs rest { opts with output := some output }
+  | "-o" :: [] | "--output" :: [] =>
+    .error "option -o/--output requires a file argument"
+  | "--fallback" :: mode :: rest =>
+    match parseFallback mode with
+    | .ok m => parseArgs rest { opts with cfg := { opts.cfg with fallback := m } }
+    | .error e => .error e
+  | "--fallback" :: [] =>
+    .error "option --fallback requires a mode argument"
+  | arg :: rest =>
+    if arg == "--theorems-only" then
+      parseArgs rest { opts with cfg := { opts.cfg with theoremsOnly := true } }
+    else if arg == "--definitions" then
+      parseArgs rest { opts with cfg := { opts.cfg with includeDefinitions := true } }
+    else if arg == "--include-proofs" then
+      parseArgs rest { opts with cfg := { opts.cfg with includeProofs := true } }
+    else if arg == "--standalone" then
+      parseArgs rest { opts with cfg := { opts.cfg with standalone := true } }
+    else if arg == "--stdout" then
+      parseArgs rest { opts with stdout := true }
+    else if arg.startsWith "--fallback=" then
+      let mode := (arg.drop "--fallback=".length).copy
+      match parseFallback mode with
+      | .ok m => parseArgs rest { opts with cfg := { opts.cfg with fallback := m } }
+      | .error e => .error e
+    else if arg.startsWith "-" then
+      .error s!"unknown option '{arg}'"
+    else
+      match opts.input with
+      | some _ => .error "more than one input file was given"
+      | none => parseArgs rest { opts with input := some arg }
+
+def defaultOutput (input : String) : String :=
+  let base :=
+    if input.endsWith ".lean" then
+      (input.take (input.length - 5)).copy
+    else
+      input
+  base ++ ".tex"
+
+def printWarnings (warnings : Array Warning) : IO Unit := do
+  for w in warnings do
+    let decl := match w.declName with
+      | some n => s!" [{n}]"
+      | none => ""
+    IO.eprintln s!"warning{decl}: {w.message}"
+
+unsafe def main (args : List String) : IO UInt32 := do
+  match parseArgs args {} with
+  | .error message =>
+    IO.eprintln s!"error: {message}\n"
+    IO.eprintln helpText
+    return 1
+  | .ok opts =>
+    if opts.help then
+      IO.println helpText
+      return 0
+    else
+      match opts.input with
+      | none =>
+        IO.eprintln "error: no input file was given\n"
+        IO.eprintln helpText
+        return 1
+      | some inputPath =>
+        let contents? ←
+          try
+            let contents ← IO.FS.readFile (System.FilePath.mk inputPath)
+            pure (some contents)
+          catch e =>
+            IO.eprintln s!"error: cannot read '{inputPath}': {e}"
+            pure none
+        let some contents := contents?
+          | return 4
+        initSearchPath (← findSysroot)
+        enableInitializersExecution
+        let result? ←
+          try
+            let result ← extractFile contents inputPath
+            pure (some result)
+          catch e =>
+            IO.eprintln s!"error: Lean elaboration failed: {e}"
+            pure none
+        let some result := result?
+          | return 2
+        for message in result.messages do
+          IO.eprint message
+          if !message.endsWith "\n" then
+            IO.eprintln ""
+        if !result.errors.isEmpty then
+          for message in result.errors do
+            IO.eprint message
+            if !message.endsWith "\n" then
+              IO.eprintln ""
+          IO.eprintln "error: Lean reported errors; no LaTeX was written."
+          return 2
+        let doc := buildDocument inputPath result.items opts.cfg result.env?
+        printWarnings doc.warnings
+        if !doc.errors.isEmpty then
+          for message in doc.errors do
+            IO.eprintln s!"error: {message}"
+          IO.eprintln "error: rendering aborted because --fallback=error was selected."
+          return 3
+        if opts.stdout then
+          IO.print doc.latex
+          return 0
+        else
+          let outputPath := opts.output.getD (defaultOutput inputPath)
+          let wrote ←
+            try
+              IO.FS.writeFile (System.FilePath.mk outputPath) doc.latex
+              pure true
+            catch e =>
+              IO.eprintln s!"error: cannot write '{outputPath}': {e}"
+              pure false
+          if !wrote then
+            return 4
+          IO.eprintln s!"Wrote {outputPath}"
+          return 0
+
+end Cli
+
+end LeaVenTex

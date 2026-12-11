@@ -1,0 +1,13 @@
+.lake/
+build/
+*.olean
+*.ilean
+*.c
+*.o
+*.exe
+*.tex
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz

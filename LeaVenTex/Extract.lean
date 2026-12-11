@@ -1,0 +1,163 @@
+import Lean
+import LeaVenTex.Render
+
+namespace LeaVenTex
+
+open Lean
+
+inductive ItemKind where
+  | theorem
+  | definition
+  | axiom
+  | opaque
+  deriving Repr, DecidableEq, Inhabited
+
+namespace ItemKind
+
+def label : ItemKind → String
+  | .theorem => "Theorem"
+  | .definition => "Definition"
+  | .axiom => "Axiom"
+  | .opaque => "Opaque declaration"
+
+def lowerLabel : ItemKind → String
+  | .theorem => "theorem"
+  | .definition => "definition"
+  | .axiom => "axiom"
+  | .opaque => "opaque declaration"
+
+end ItemKind
+
+structure Item where
+  name : Name
+  kind : ItemKind
+  type : Expr
+  source : String
+  proofSource? : Option String := none
+  deriving Inhabited
+
+structure ExtractResult where
+  items : Array Item := #[]
+  errors : Array String := #[]
+  messages : Array String := #[]
+  env? : Option Environment := none
+
+def isPrivateName (n : Name) : Bool :=
+  n.components.any fun c =>
+    let s := c.toString
+    s.startsWith "_private" || s.startsWith "_uniq"
+
+/-- Take the source text covered by a syntax node. -/
+def sourceOf (input : String) (stx : Syntax) : String :=
+  match stx.getRange? with
+  | some range =>
+    let start := range.start.byteIdx
+    let stop := range.stop.byteIdx
+    if start <= stop && stop <= input.utf8ByteSize then
+      (String.fromUTF8! (input.toByteArray.extract start stop)).trimAscii.copy
+    else ""
+  | none => ""
+
+def identOfSyntax (stx : Syntax) : Option Name :=
+  if stx.isIdent then
+    some stx.getId
+  else
+    match stx.getArgs.find? (·.isIdent) with
+    | some id => some id.getId
+    | none => none
+
+/-- The declared name of a declaration: the `declId` child, optionally with universe names. -/
+def declNameOf (decl : Syntax) : Option Name :=
+  if decl.getNumArgs < 2 then none
+  else identOfSyntax decl[1]
+
+def declarationKind? (decl : Syntax) : Option ItemKind :=
+  let k := decl.getKind
+  if k == ``Parser.Command.«theorem» then some .theorem
+  else if k == ``Parser.Command.definition || k == ``Parser.Command.«abbrev» then some .definition
+  else if k == ``Parser.Command.«axiom» then some .axiom
+  else if k == ``Parser.Command.«opaque» then some .opaque
+  else none
+
+def isDeclVal (stx : Syntax) : Bool :=
+  stx.getKind == ``Parser.Command.declValSimple ||
+  stx.getKind == ``Parser.Command.declValEqns ||
+  stx.getKind == ``Parser.Command.whereStructInst
+
+def proofSourceOf (input : String) (decl : Syntax) : Option String :=
+  match decl.getArgs.find? isDeclVal with
+  | some val =>
+    let text := sourceOf input val
+    let text :=
+      if text.startsWith ":=" then (text.drop 2).trimAscii.copy else text
+    some text
+  | none => none
+
+def kindOfConstant (ci : ConstantInfo) : Option ItemKind :=
+  match ci with
+  | .thmInfo _ => some .theorem
+  | .defnInfo _ => some .definition
+  | .axiomInfo _ => some .axiom
+  | .opaqueInfo _ => some .opaque
+  | _ => none
+
+structure ScopeState where
+  stack : Array Name := #[]
+  current : Name := .anonymous
+
+/-- Elaborate a Lean source string and extract its user-written declarations. -/
+unsafe def extractFile (input : String) (fileName : String) : IO ExtractResult := do
+  let inputCtx := Parser.mkInputContext input fileName
+  let (header, parserState, headerMessages) ← Parser.parseHeader inputCtx
+  let (env, headerMessages) ←
+    Elab.processHeader header {} headerMessages inputCtx (mainModule := `LeaVenTexInput)
+  let state ←
+    Elab.IO.processCommands inputCtx parserState (Elab.Command.mkState env headerMessages {})
+  let mut errors : Array String := #[]
+  let mut messages : Array String := #[]
+  for msg in state.commandState.messages.toList do
+    let text ← msg.toString
+    match msg.severity with
+    | .error => errors := errors.push text
+    | .warning => messages := messages.push text
+    | .information => pure ()
+  let mut items : Array Item := #[]
+  if !errors.isEmpty then
+    return { items, errors, messages }
+  let mut scope : ScopeState := {}
+  for cmd in state.commands do
+    let k := cmd.getKind
+    if k == ``Parser.Command.namespace then
+      if cmd.getNumArgs >= 2 then
+        match identOfSyntax cmd[1] with
+        | some n =>
+          scope := {
+            stack := scope.stack.push scope.current
+            current := scope.current ++ n }
+        | none => pure ()
+    else if k == ``Parser.Command.section || k == ``Parser.Command.mutual then
+      scope := { scope with stack := scope.stack.push scope.current }
+    else if k == ``Parser.Command.end then
+      match scope.stack.back? with
+      | some previous =>
+        scope := { stack := scope.stack.pop, current := previous }
+      | none => pure ()
+    else if k == ``Parser.Command.declaration then
+      let decl := cmd[1]
+      match declarationKind? decl, declNameOf decl with
+      | some _, some shortName =>
+        let fullName := scope.current ++ shortName
+        if !isPrivateName fullName then
+          match state.commandState.env.find? fullName with
+          | some ci =>
+            match kindOfConstant ci with
+            | some kind =>
+              let source := sourceOf input cmd
+              let proofSource? := if kind == .theorem then proofSourceOf input decl else none
+              items := items.push { name := fullName, kind, type := ci.type, source, proofSource? }
+            | none => pure ()
+          | none => pure ()
+      | _, _ => pure ()
+  return { items, errors, messages, env? := some state.commandState.env }
+
+end LeaVenTex

@@ -1,0 +1,164 @@
+import Lean
+import LeaVenTex.Document
+
+/-! A small end-to-end test suite for the LeaVenTex renderer.
+
+Each check elaborates a Lean source file through the real frontend, renders the
+requested declaration, and compares the resulting LaTeX with a fixed string.
+The suite exits with code 1 if any check fails. -/
+
+namespace LeaVenTex.Tests
+
+open Lean
+
+structure TestState where
+  checks : Nat := 0
+  failures : Nat := 0
+
+abbrev TestM := StateT TestState IO
+
+def check (label actual expected : String) : TestM Unit := do
+  modify fun s => { s with checks := s.checks + 1 }
+  if actual == expected then
+    pure ()
+  else
+    modify fun s => { s with failures := s.failures + 1 }
+    IO.eprintln s!"FAIL {label}\n  expected: {expected}\n  actual:   {actual}"
+
+def checkContains (label actual needle : String) : TestM Unit := do
+  modify fun s => { s with checks := s.checks + 1 }
+  if actual.contains needle then
+    pure ()
+  else
+    modify fun s => { s with failures := s.failures + 1 }
+    IO.eprintln s!"FAIL {label}\n  expected substring: {needle}\n  actual: {actual}"
+
+def countOccurrences (s needle : String) : Nat :=
+  (s.splitOn needle).length - 1
+
+def checkEnvironmentBalance (label latex : String) : TestM Unit := do
+  for env in (["leaventexthm", "leaventexdef", "leaventexax", "leaventexop", "proof", "lstlisting", "document"] : List String) do
+    let begins := countOccurrences latex ("\\begin{" ++ env ++ "}")
+    let ends := countOccurrences latex ("\\end{" ++ env ++ "}")
+    modify fun s => { s with checks := s.checks + 1 }
+    if begins != ends then
+      modify fun s => { s with failures := s.failures + 1 }
+      IO.eprintln s!"FAIL {label}: unbalanced environment '{env}' ({begins} begins, {ends} ends)"
+
+def findItem (result : ExtractResult) (suffix : String) : TestM Item := do
+  match result.items.find? (fun item => item.name.toString.endsWith suffix) with
+  | some item => pure item
+  | none =>
+    modify fun s => { s with failures := s.failures + 1 }
+    IO.eprintln s!"FAIL could not find declaration ending in '{suffix}'"
+    return { name := .anonymous, kind := .theorem, type := .sort .zero, source := "" }
+
+def renderIn (result : ExtractResult) (suffix : String) : TestM String := do
+  let item ← findItem result suffix
+  let locals : NameSet := result.items.foldl (fun acc i => acc.insert i.name) {}
+  let (rendered, _warnings, _errors) :=
+    renderWithConfig {} (some item.name) item.type result.env? locals
+  return rendered.tex
+
+def testSource : String :=
+  r#"def Real : Type := Int
+def Set (α : Type) : Type := α → Prop
+def Set.Mem {α : Type} (x : α) (s : Set α) : Prop := s x
+def Set.Subset {α : Type} (s t : Set α) : Prop := ∀ x, Set.Mem x s → Set.Mem x t
+def Finset (α : Type) : Type := α → Prop
+def Finset.univ {α : Type} : Finset α := fun _ => True
+def Finset.sum {α : Type} (s : Finset α) (f : α → Int) : Int := 0
+def deriv {α : Type} (f : α → α) (x : α) : α := f x
+
+theorem precedence (a b c : Nat) : a * (b + c) = a * b + a * c := by
+  rw [Nat.mul_add]
+
+theorem power (a b : Nat) : a ^ (b + 1) = a ^ b * a := by
+  rw [Nat.pow_succ]
+
+theorem quant (a b : Nat) : ∀ n : Nat, a + n + b = a + b + n := by
+  intro n
+  rw [Nat.add_right_comm]
+
+theorem logic (P Q R : Prop) : (P → Q) → (Q → R) → P → R := by
+  intro hpq hqr hp
+  exact hqr (hpq hp)
+
+theorem lists : [1, 2] ++ [3] = [1, 2, 3] := by rfl
+
+theorem pair : Prod.fst (1, 2) = 1 := by rfl
+
+theorem sets (s t : Set Nat) : Set.Subset s t → Set.Subset s t := fun h => h
+
+theorem sums : Finset.sum Finset.univ (fun n : Nat => n) = 0 := rfl
+
+theorem derivative : deriv (fun x : Nat => x * x) 3 = 9 := by decide
+"#
+
+unsafe def runTests : IO UInt32 := do
+  initSearchPath (← findSysroot)
+  enableInitializersExecution
+  let result ← extractFile testSource "Test.lean"
+  unless result.errors.isEmpty do
+    for e in result.errors do
+      IO.eprintln e
+    IO.eprintln "test source failed to elaborate"
+    return 1
+  let (_, state) ← (do
+    check "precedence"
+      (← renderIn result "precedence")
+      "\\forall\\ a\\ b\\ c : \\mathbb{N},\\ a \\cdot (b + c) = a \\cdot b + a \\cdot c"
+    check "power"
+      (← renderIn result "power")
+      "\\forall\\ a\\ b : \\mathbb{N},\\ a^{b + 1} = a^{b} \\cdot a"
+    check "quantifier grouping"
+      (← renderIn result "quant")
+      "\\forall\\ a\\ b\\ n : \\mathbb{N},\\ a + n + b = a + b + n"
+    check "nested logic"
+      (← renderIn result "logic")
+      "\\forall\\ P\\ Q\\ R : \\mathrm{Prop},\\ (P \\to Q) \\to (Q \\to R) \\to P \\to R"
+    check "list append"
+      (← renderIn result "lists")
+      "[1, 2] \\mathbin{+\\!\\!+} [3] = [1, 2, 3]"
+    check "pair"
+      (← renderIn result "pair")
+      "\\mathrm{fst}((1, 2)) = 1"
+    checkContains "sets" (← renderIn result "sets") "\\subseteq"
+    checkContains "powerset" (← renderIn result "sets") "\\mathcal{P}(\\mathbb{N})"
+    checkContains "finset sum" (← renderIn result "sums") "\\sum_{n}\\ n = 0"
+    checkContains "derivative" (← renderIn result "derivative") "\\mathrm{deriv}("
+    -- Unknown constants: warn under `name`, fail under `error`.
+    let unknown : Expr := mkApp (mkConst `NoSuchConstant) (mkNatLit 1)
+    let (_, warnings, errors) := renderWithConfig {} none unknown
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if warnings.isEmpty || !errors.isEmpty then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln "FAIL unknown constant should warn and succeed under the default fallback"
+    let (_, _, errors2) := renderWithConfig { fallback := .error } none unknown
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if errors2.isEmpty then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln "FAIL unknown constant should error under fallback := .error"
+    -- Document assembly
+    let fragment := buildDocument "Test.lean" result.items {} result.env?
+    checkContains "fragment preamble" fragment.latex "\\newtheorem{leaventexthm}"
+    checkContains "fragment theorem" fragment.latex "\\begin{leaventexthm}"
+    checkEnvironmentBalance "fragment" fragment.latex
+    let standalone := buildDocument "Test.lean" result.items
+      { includeProofs := true, standalone := true } result.env?
+    checkContains "standalone class" standalone.latex "\\documentclass"
+    checkContains "standalone begin" standalone.latex "\\begin{document}"
+    checkContains "standalone end" standalone.latex "\\end{document}"
+    checkContains "proof listing" standalone.latex "\\begin{lstlisting}"
+    checkEnvironmentBalance "standalone" standalone.latex
+    pure ()).run {}
+  if state.failures == 0 then
+    IO.println s!"All {state.checks} checks passed."
+    return 0
+  else
+    IO.eprintln s!"{state.failures} of {state.checks} checks failed."
+    return 1
+
+end LeaVenTex.Tests
+
+unsafe def main : IO UInt32 := LeaVenTex.Tests.runTests
