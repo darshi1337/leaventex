@@ -113,8 +113,10 @@ pdflatex Basic.tex
   the source text. Elaborated implicit arguments are respected and hidden instance
   arguments are omitted where their binder information says so.
 - **Theorems** get a `leaventexthm` environment. `--include-proofs` adds a `proof`
-  environment containing the original Lean proof as a `lstlisting`, clearly labelled as
-  code. Tactic scripts are never presented as mathematical prose.
+  environment containing the original Lean proof in a `lstlisting`, clearly labelled as
+  code. Unicode notation in the listing is emitted through `listings`' `escapeinside`
+  mechanism as the corresponding LaTeX math symbol, so the document still compiles with
+  pdfLaTeX. Tactic scripts are never presented as mathematical prose.
 - **Definitions, axioms and opaque declarations** (with `--definitions`) show their
   type. Their bodies are not typeset.
 - **Inductive types, structures, instances and `example` commands** are skipped.
@@ -159,26 +161,36 @@ lake exe render-tests
 The suite elaborates real Lean sources through the frontend, checks exact LaTeX for
 representative declarations (arithmetic precedence, powers, quantifier grouping, nested
 logic, lists, pairs), exercises set/sum/derivative name mappings with local notation
-stubs, checks both fallback modes, and verifies that every LaTeX environment in the
-generated fragment and standalone document is balanced.
+stubs, checks both fallback modes, verifies BOM handling, and verifies that every LaTeX
+environment in the generated fragment and standalone document is balanced.
+
+To reproduce the pdfLaTeX check (requires MiKTeX or TeX Live):
+
+```sh
+powershell -ExecutionPolicy Bypass -File scripts/compile-example.ps1
+```
+
+This builds the CLI, renders `examples/Basic.lean` with definitions and proof listings,
+and compiles the standalone document with `pdflatex`.
 
 ## Limitations
 
 LeaVenTex is honest about what it does not do:
 
 1. **Proofs are not formalised into prose.** `--include-proofs` reproduces the original
-   Lean code in a listing. This is deliberate: turning tactic scripts into readable
+   Lean code in a listing (Unicode notation is mapped to its LaTeX math symbol so the
+   listing typesets). This is deliberate: turning tactic scripts into readable
    mathematics reliably is a different, much larger problem.
 2. **Mathlib is recognised by name, not verified against a Mathlib build.** Constructs
    such as `Set`, `Finset.sum`, `deriv`, `MeasureTheory.integral`, `Filter.Tendsto` and
    `Matrix` have dedicated renderers keyed by constant name. The test suite exercises
    several of these with local stub declarations; this is not a substitute for running
    against a real Mathlib environment.
-3. **LaTeX compilation is not verified in this repository's environment.** No TeX
-   engine was installed when the current outputs were generated. The tests check
-   structural properties (balanced environments, expected preamble and delimiters), but
-   please compile the output yourself before relying on it. Required packages are
-   `amsmath`, `amssymb`, `amsthm`, `listings`, `fontenc`, `inputenc` and `hyperref`.
+3. **Only pdfLaTeX on the bundled examples was verified.** Generated standalone documents
+   and an included fragment were compiled successfully with MiKTeX 25.12 / pdfLaTeX.
+   Other engines, older TeX distributions and unusual fonts may behave differently.
+   Required packages are `amsmath`, `amssymb`, `amsthm`, `listings`, `fontenc`,
+   `inputenc` and `hyperref`.
 4. **Only top-level declaration forms covered above are emitted.** Inductives,
    structures, instances, `example`s and nested/local declarations are skipped.
 5. **Unknown syntax falls back.** If a constant has no renderer and no environment

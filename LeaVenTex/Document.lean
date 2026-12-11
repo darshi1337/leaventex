@@ -33,7 +33,7 @@ def preamble : String :=
     "\\newtheorem{leaventexdef}[leaventexthm]{Definition}",
     "\\newtheorem{leaventexax}[leaventexthm]{Axiom}",
     "\\newtheorem{leaventexop}[leaventexthm]{Opaque declaration}",
-    "\\lstset{basicstyle=\\ttfamily\\small,breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=single}"
+    "\\lstset{basicstyle=\\ttfamily\\small,breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=single,escapeinside={(*@}{@*)}}"
   ]
 
 def standaloneHead (sourceName : String) : String :=
@@ -73,8 +73,9 @@ def itemBlock (cfg : Config) (item : Item) (statement : Rendered) : String :=
       match item.proofSource? with
       | some proof =>
         "\n\\begin{proof}[Lean proof source]\n" ++
-        "The following is the original Lean proof, reproduced verbatim. It is code, not mathematical prose.\n" ++
-        "\\begin{lstlisting}\n" ++ proof ++ "\n\\end{lstlisting}\n" ++
+        "The following is the original Lean proof. It is code, not mathematical prose; " ++
+        "Unicode notation is shown with its mathematical symbol so the listing compiles with pdfLaTeX.\n" ++
+        "\\begin{lstlisting}\n" ++ texListing proof ++ "\n\\end{lstlisting}\n" ++
         "\\end{proof}"
       | none => ""
     else ""
@@ -83,7 +84,7 @@ def itemBlock (cfg : Config) (item : Item) (statement : Rendered) : String :=
 def appendixBlock (items : Array Item) : String :=
   let parts := items.map fun item =>
     "\\subsection*{" ++ "$" ++ texName item.name ++ "$" ++ "}\n" ++
-    "\\begin{lstlisting}\n" ++ item.source ++ "\n\\end{lstlisting}"
+    "\\begin{lstlisting}\n" ++ texListing item.source ++ "\n\\end{lstlisting}"
   "\\appendix\n\\section{Lean sources}\n" ++ String.intercalate "\n\n" parts.toList
 
 /-- Render the selected declarations and assemble a LaTeX fragment or standalone document. -/

@@ -107,6 +107,11 @@ structure ScopeState where
 
 /-- Elaborate a Lean source string and extract its user-written declarations. -/
 unsafe def extractFile (input : String) (fileName : String) : IO ExtractResult := do
+  -- Editors on Windows frequently prepend a UTF-8 byte-order mark.
+  let input := if input.startsWith "\uFEFF" then (input.drop 1).copy else input
+  -- `processHeader` disables initializer execution again when it finishes, so a
+  -- second conversion in the same process must re-enable it before importing.
+  enableInitializersExecution
   let inputCtx := Parser.mkInputContext input fileName
   let (header, parserState, headerMessages) ← Parser.parseHeader inputCtx
   let (env, headerMessages) ←

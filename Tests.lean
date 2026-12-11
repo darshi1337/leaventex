@@ -150,7 +150,14 @@ unsafe def runTests : IO UInt32 := do
     checkContains "standalone begin" standalone.latex "\\begin{document}"
     checkContains "standalone end" standalone.latex "\\end{document}"
     checkContains "proof listing" standalone.latex "\\begin{lstlisting}"
+    checkContains "proof listing keeps code only" standalone.latex "\\begin{lstlisting}\nby"
     checkEnvironmentBalance "standalone" standalone.latex
+    let bomResult ← extractFile "\uFEFFtheorem bom_check : 0 = 0 := rfl\n" "Bom.lean"
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if !bomResult.errors.isEmpty || bomResult.items.size != 1 then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln s!"FAIL a leading UTF-8 BOM should be ignored (items: {bomResult.items.size})"
+      for e in bomResult.errors do IO.eprintln e
     pure ()).run {}
   if state.failures == 0 then
     IO.println s!"All {state.checks} checks passed."

@@ -128,6 +128,100 @@ def texEscapeChar (c : Char) : String :=
 def texEscapeText (s : String) : String :=
   s.toList.foldl (fun acc c => acc ++ texEscapeChar c) ""
 
+/-- LaTeX math spelling for Unicode characters that commonly occur in Lean source. -/
+def texListingMath (c : Char) : Option String :=
+  match c with
+  | '∀' => some "\\forall"
+  | '∃' => some "\\exists"
+  | '⟨' => some "\\langle"
+  | '⟩' => some "\\rangle"
+  | '→' => some "\\to"
+  | '←' => some "\\leftarrow"
+  | '↔' => some "\\leftrightarrow"
+  | '↦' => some "\\mapsto"
+  | '∧' => some "\\land"
+  | '∨' => some "\\lor"
+  | '¬' => some "\\neg"
+  | '≤' => some "\\le"
+  | '≥' => some "\\ge"
+  | '≠' => some "\\neq"
+  | '≈' => some "\\approx"
+  | '≡' => some "\\equiv"
+  | '∼' => some "\\sim"
+  | '×' => some "\\times"
+  | '·' => some "\\cdot"
+  | '∘' => some "\\circ"
+  | '∈' => some "\\in"
+  | '∉' => some "\\notin"
+  | '⊆' => some "\\subseteq"
+  | '⊂' => some "\\subset"
+  | '∪' => some "\\cup"
+  | '∩' => some "\\cap"
+  | '∅' => some "\\emptyset"
+  | 'ℕ' => some "\\mathbb{N}"
+  | 'ℤ' => some "\\mathbb{Z}"
+  | 'ℚ' => some "\\mathbb{Q}"
+  | 'ℝ' => some "\\mathbb{R}"
+  | 'ℂ' => some "\\mathbb{C}"
+  | '⊤' => some "\\top"
+  | '⊥' => some "\\bot"
+  | '⊢' => some "\\vdash"
+  | 'Σ' => some "\\Sigma"
+  | 'Π' => some "\\Pi"
+  | 'λ' => some "\\lambda"
+  | '∞' => some "\\infty"
+  | '∂' => some "\\partial"
+  | '∫' => some "\\int"
+  | '∑' => some "\\sum"
+  | '∏' => some "\\prod"
+  | '√' => some "\\sqrt{\\ }"
+  | 'α' => some "\\alpha"
+  | 'β' => some "\\beta"
+  | 'γ' => some "\\gamma"
+  | 'δ' => some "\\delta"
+  | 'ε' => some "\\epsilon"
+  | 'ζ' => some "\\zeta"
+  | 'η' => some "\\eta"
+  | 'θ' => some "\\theta"
+  | 'ι' => some "\\iota"
+  | 'κ' => some "\\kappa"
+  | 'μ' => some "\\mu"
+  | 'ν' => some "\\nu"
+  | 'ξ' => some "\\xi"
+  | 'π' => some "\\pi"
+  | 'ρ' => some "\\rho"
+  | 'σ' => some "\\sigma"
+  | 'τ' => some "\\tau"
+  | 'υ' => some "\\upsilon"
+  | 'φ' => some "\\phi"
+  | 'χ' => some "\\chi"
+  | 'ψ' => some "\\psi"
+  | 'ω' => some "\\omega"
+  | 'Γ' => some "\\Gamma"
+  | 'Δ' => some "\\Delta"
+  | 'Θ' => some "\\Theta"
+  | 'Λ' => some "\\Lambda"
+  | 'Ξ' => some "\\Xi"
+  | 'Υ' => some "\\Upsilon"
+  | 'Φ' => some "\\Phi"
+  | 'Ψ' => some "\\Psi"
+  | 'Ω' => some "\\Omega"
+  | _ => none
+
+/-- Prepare text for a `lstlisting` that uses `escapeinside={(*@}{@*)}`.
+
+ASCII passes through verbatim; Unicode notation is wrapped in a LaTeX escape so
+that the listing shows the right symbol and still compiles with pdfLaTeX. -/
+def texListing (s : String) : String :=
+  s.toList.foldl (fun acc c =>
+    if c.toNat < 128 then
+      acc.push c
+    else
+      match texListingMath c with
+      | some tex => acc ++ "(*@\\ensuremath{" ++ tex ++ "}@*)"
+      | none => acc ++ "(*@\\texttt{U+" ++ toString c.toNat ++ "}@*)"
+  ) ""
+
 def texName (n : Name) : String :=
   let s := String.intercalate "." (n.components.map (fun c => c.toString))
   "\\operatorname{" ++ texEscapeText s ++ "}"
