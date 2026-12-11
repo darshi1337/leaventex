@@ -1,5 +1,9 @@
 # LeaVenTex
 
+[![CI](https://github.com/darshi1337/leaventex/actions/workflows/ci.yml/badge.svg)](https://github.com/darshi1337/leaventex/actions/workflows/ci.yml)
+[![Consistency](https://github.com/darshi1337/leaventex/actions/workflows/consistency.yml/badge.svg)](https://github.com/darshi1337/leaventex/actions/workflows/consistency.yml)
+[![Security](https://github.com/darshi1337/leaventex/actions/workflows/security.yml/badge.svg)](https://github.com/darshi1337/leaventex/actions/workflows/security.yml)
+
 LeaVenTex is a small, open-source **Lean 4 → LaTeX** converter. It elaborates a real
 Lean source file with Lean's own frontend, reads the elaborated declaration types out
 of the environment, and renders those types as LaTeX mathematics.
@@ -201,6 +205,20 @@ LeaVenTex is honest about what it does not do:
    at a time.
 7. **The toolchain is pinned.** The frontend API is used directly, so a different Lean
    version may require changes in `Extract.lean`.
+
+## Contributing and project policies
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) — local checks, style and the review process
+- [docs/CI.md](docs/CI.md) — workflows, secrets and required checks
+- [SECURITY.md](SECURITY.md) — private vulnerability reporting
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and [SUPPORT.md](SUPPORT.md)
+
+## Contributors
+
+Thanks to everyone who has contributed to LeaVenTex.
+
+<!-- contributors:start -->
+<!-- contributors:end -->
 
 ## License
 

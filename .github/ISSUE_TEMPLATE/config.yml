@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or help using LeaVenTex
+    url: https://github.com/darshi1337/leaventex/discussions/categories/q-a
+    about: Setup, toolchain problems, rendering questions, or anything that is not a bug yet. Ask here and we will sort it out.
+  - name: Idea or feedback
+    url: https://github.com/darshi1337/leaventex/discussions/categories/ideas
+    about: Half-formed ideas and general feedback. Open a feature request instead once it is a concrete ask.
+  - name: Report a security vulnerability
+    url: https://github.com/darshi1337/leaventex/security/advisories/new
+    about: Please report privately rather than in a public issue. See SECURITY.md for what is in scope.

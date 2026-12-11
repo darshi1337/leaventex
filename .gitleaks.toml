@@ -1,0 +1,14 @@
+# Gitleaks config for LeaVenTex.
+# Examples are public Lean source; no allowlist is needed for them. Keep the
+# scan blocking and add a path here only when a genuine safe fixture appears.
+
+title = "leaventex gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "known-safe generated or vendored paths"
+paths = [
+  '''\.lake/''',
+]

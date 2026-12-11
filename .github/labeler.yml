@@ -1,0 +1,40 @@
+# Path-to-label map for the Labeler workflow (actions/labeler v7 object
+# syntax). Keep this in sync with the labels that exist in the repo.
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ["**/*.md", "docs/**"]
+
+lean:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "LeaVenTex/**"
+          - "*.lean"
+
+examples:
+  - changed-files:
+      - any-glob-to-any-file: ["examples/**"]
+
+tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "Tests.lean"
+          - "scripts/check.ps1"
+
+scripts:
+  - changed-files:
+      - any-glob-to-any-file: ["scripts/**"]
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "lakefile.lean"
+          - "lake-manifest.json"
+          - "lean-toolchain"
+          - ".github/dependabot.yml"
+
+github_actions:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/workflows/**"
+          - ".github/labeler.yml"
+          - "zizmor.yml"

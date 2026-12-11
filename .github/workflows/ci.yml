@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+# CI only reads the repository. Keep the token read-only instead of inheriting
+# the repository default.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-and-test:
+    name: Lean build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # elan reads lean-toolchain and downloads v4.36.0 on first use. Installing
+      # it with no default toolchain avoids pulling a second, unused SDK.
+      - name: Install elan
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://elan.lean-lang.org/elan-init.sh \
+            | sh -s -- -y --no-modify-path --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" --version
+
+      - name: Show the pinned toolchain
+        run: |
+          lean --version
+          lake --version
+
+      - name: Build the library and CLI
+        run: lake build
+
+      - name: Build the test runner
+        run: lake build render-tests
+
+      - name: Run the render test suite
+        run: lake exe render-tests
+
+      - name: Smoke-test the CLI on an example
+        run: |
+          lake exe leaventex examples/Minimal.lean --stdout > "$RUNNER_TEMP/minimal.tex"
+          grep -q 'leaventexthm' "$RUNNER_TEMP/minimal.tex"
+          echo "CLI produced a valid LaTeX theorem block."

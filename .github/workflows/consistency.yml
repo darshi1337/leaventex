@@ -1,0 +1,104 @@
+name: Consistency
+
+# Cheap repository hygiene: the version in lakefile.lean must agree with the
+# latest released section of CHANGELOG.md, and the pinned toolchain must agree
+# with the version quoted in README.md. Also lints the workflows themselves.
+# Read-only, no dependencies, no third-party downloads beyond the lint actions.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: consistency-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  versions:
+    name: Version and toolchain agreement
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check version stamps
+        run: |
+          set -euo pipefail
+          lake_version=$(sed -n 's/^[[:space:]]*version := v!"\([^"]*\)".*/\1/p' lakefile.lean | head -n 1)
+          changelog_version=$(sed -n 's/^## \[\([0-9][0-9.]*\)\].*/\1/p' CHANGELOG.md | head -n 1)
+          toolchain_version=$(sed -n 's#^leanprover/lean4:v##p' lean-toolchain | head -n 1)
+          readme_version=$(sed -n 's/.*Lean `v\([0-9][0-9.]*\)`.*/\1/p' README.md | head -n 1)
+
+          test -n "$lake_version" || { echo "::error::no version found in lakefile.lean"; exit 1; }
+          test -n "$changelog_version" || { echo "::error::no released section found in CHANGELOG.md"; exit 1; }
+          test -n "$toolchain_version" || { echo "::error::unexpected lean-toolchain format"; exit 1; }
+          test -n "$readme_version" || { echo "::error::README.md does not quote the Lean version"; exit 1; }
+
+          if [ "$lake_version" != "$changelog_version" ]; then
+            echo "::error::lakefile version $lake_version does not match CHANGELOG $changelog_version"
+            exit 1
+          fi
+          if [ "$toolchain_version" != "$readme_version" ]; then
+            echo "::error::lean-toolchain v$toolchain_version does not match README v$readme_version"
+            exit 1
+          fi
+          echo "Version $lake_version and toolchain v$toolchain_version agree."
+
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Run actionlint
+        uses: reviewdog/action-actionlint@ae857e78c1b42b3d0a49637181b09d3d56d402b4 # v1.84.1
+        with:
+          fail_level: error
+
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # Annotations instead of Advanced Security: SARIF upload needs
+      # security-events: write, which this read-only job must not have.
+      - name: Run zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: .github/workflows
+          config: zizmor.yml
+          online-audits: false
+          advanced-security: false
+          annotations: true
+
+  pr-title:
+    name: PR title looks like a changelog entry (warn-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Check title, warn but never fail
+        # The title is attacker-controlled: pass it through an env var instead
+        # of expanding it inline in the shell script.
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if printf '%s' "$PR_TITLE" | grep -qiE '^(feat|fix|perf|security|docs|chore|style|test|refactor|ci|build)(\(.+\))?: .+'; then
+            echo "Title OK: $PR_TITLE"
+          else
+            echo "::warning::PR title does not look like 'type: summary'. Merges still work, but the changelog bot will skip it. See CONTRIBUTING.md."
+          fi

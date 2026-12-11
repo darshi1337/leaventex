@@ -1,0 +1,18 @@
+version: 2
+updates:
+  # Dependabot has no Lake/Lean ecosystem. The only thing it can keep current
+  # here is the action SHAs used by the workflows.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "github_actions"
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns:
+          - "*"
