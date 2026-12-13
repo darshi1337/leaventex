@@ -1,225 +1,86 @@
-# LeaVenTex
+<p align="center">
+  <img src="assets/logo.svg" alt="LeaVenTex — an open-source Lean 4 to LaTeX converter" width="820">
+</p>
 
-[![CI](https://github.com/darshi1337/leaventex/actions/workflows/ci.yml/badge.svg)](https://github.com/darshi1337/leaventex/actions/workflows/ci.yml)
-[![Consistency](https://github.com/darshi1337/leaventex/actions/workflows/consistency.yml/badge.svg)](https://github.com/darshi1337/leaventex/actions/workflows/consistency.yml)
-[![Security](https://github.com/darshi1337/leaventex/actions/workflows/security.yml/badge.svg)](https://github.com/darshi1337/leaventex/actions/workflows/security.yml)
+<h1 align="center">Welcome to LeaVenTex</h1>
 
-LeaVenTex is a small, open-source **Lean 4 → LaTeX** converter. It elaborates a real
-Lean source file with Lean's own frontend, reads the elaborated declaration types out
-of the environment, and renders those types as LaTeX mathematics.
+<p align="center"><em>Turn real, machine-checked Lean&nbsp;4 proofs into beautiful LaTeX mathematics.</em></p>
 
-It is not a regex rewriter and it does not use an LLM: theorem statements come from the
-elaborator, so the output reflects what Lean actually checked.
+<p align="center">
+  <a href="https://github.com/darshi1337/leaventex/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/darshi1337/leaventex/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/darshi1337/leaventex/actions/workflows/consistency.yml"><img alt="Consistency" src="https://github.com/darshi1337/leaventex/actions/workflows/consistency.yml/badge.svg"></a>
+  <a href="https://github.com/darshi1337/leaventex/actions/workflows/security.yml"><img alt="Security" src="https://github.com/darshi1337/leaventex/actions/workflows/security.yml/badge.svg"></a>
+</p>
+
+---
+
+## Hello, and welcome! 👋
+
+Thank you for stopping by. LeaVenTex is a small, open-source project with a simple
+goal: let you write mathematics in **Lean 4** and publish it as **LaTeX**.
+
+Whether you are a mathematician curious about formal proofs, a student learning Lean,
+or someone who simply enjoys well-typeset documents, you are in the right place.
+
+## What is LeaVenTex?
+
+Lean is wonderful for checking that a proof is correct, but its syntax is not meant for
+a journal page. LeaVenTex bridges that gap. It reads a Lean source file, asks Lean's own
+elaborator what each theorem actually says, and then re-draws those statements as
+proper mathematical notation.
+
+Because the statements come from the elaborator rather than from smart pattern
+matching, what you see in the PDF is what Lean actually checked — not a guess.
+
+## What makes it nice
+
+- **Faithful, not fancy.** Theorem statements are rendered from the elaborated types,
+  so implicit arguments, coercions and binder structure are respected.
+- **Readable mathematics.** Parentheses appear only where the mathematics needs them,
+  and quantifiers are grouped naturally.
+- **Familiar notation.** Arithmetic, equality, logic, sets, sums, limits, derivatives,
+  integrals and matrices all have dedicated rendering.
+- **Clear provenance.** Each theorem, definition and axiom comes with its name, and
+  proofs can be attached as clearly-labelled listings when you want them.
+- **Deterministic output.** The same input always produces the same document, which
+  makes it pleasant to keep in version control.
+- **Honest about limits.** Unknown notation is flagged with a warning instead of being
+  silently mis-rendered.
+
+## Who it is for
+
+- Authors who keep formal proofs in Lean but want a paper, thesis or lecture note in LaTeX.
+- Teachers who would like checked theorems to appear as clean mathematics.
+- Anyone exploring how formalisation and typesetting can meet.
+
+## Project status
 
 The first milestone is complete: a real Lean file with mathematical declarations
-produces a valid LaTeX fragment or a complete document.
+produces a valid LaTeX fragment or a complete, compilable document. The project is
+young and growing, and thoughtful contributions, bug reports and ideas are very welcome.
 
-## Features
+LeaVenTex is built with Lean `v4.36.0` and needs no Mathlib for its core examples.
 
-- Precedence-aware rendering of elaborated `Expr` values, with parentheses inserted
-  only where the mathematics requires them.
-- Variables, applications, lambdas, `∀`/`∃`/`Π` binders, implications, conjunction,
-  disjunction, negation, equality and inequalities.
-- Natural, integer, rational, real, complex and boolean types; numerals, arithmetic,
-  powers, casts and unary negation.
-- Functions and composition, products/pairs, `List`, `Option`, `Sum`, `Subtype`, `Sigma`.
-- Name-recognised support for sets, `Finset` sums/products, filters/limits, derivatives,
-  integrals and matrices (see [Limitations](#limitations)).
-- Theorem/definition/axiom/opaque blocks with names and optional proof listings.
-- Configurable fallback for constants the renderer does not know: render by name,
-  render a visible placeholder, or abort.
-- Deterministic output: declarations appear in source order, warnings are stable, and no
-  timestamps or random data are emitted.
+## Getting involved
 
-## Requirements
+You do not need to be a Lean expert to help. Documentation fixes, clearer wording,
+extra examples and friendly bug reports are all valuable.
 
-- [elan](https://github.com/leanprover/elan) with the toolchain pinned in
-  [`lean-toolchain`](lean-toolchain) (Lean `v4.36.0`).
-- No Mathlib is required for the core examples.
-- A LaTeX engine (`pdflatex`, `xelatex`, …) is only needed to compile the generated
-  `.tex` file. It is **not** required to run LeaVenTex.
-
-## Build
-
-```sh
-git clone <repository-url>
-cd leaventex
-lake build
-```
-
-The executable is written to `.lake/build/bin/leaventex.exe` on Windows and
-`.lake/build/bin/leaventex` elsewhere. `lake exe leaventex ...` also works.
-
-## Usage
-
-```sh
-leaventex input.lean [options]
-```
-
-| Option | Meaning |
-| --- | --- |
-| `-o`, `--output <file>` | Write LaTeX to `<file>` (default: input path with `.tex`) |
-| `--stdout` | Write LaTeX to standard output instead of a file |
-| `--theorems-only` | Include only theorems (the default) |
-| `--definitions` | Also include definitions, abbreviations, axioms and opaque declarations |
-| `--include-proofs` | Append the original Lean proof and a source appendix as code listings |
-| `--standalone` | Emit a full document with preamble and `\begin{document}` |
-| `--fallback <mode>` | Unknown-constant policy: `name` (default), `placeholder`, `error` |
-| `-h`, `--help` | Show help and exit |
-
-### Exit codes
-
-| Code | Meaning |
-| --- | --- |
-| `0` | Success |
-| `1` | Usage error (bad option, missing input, malformed arguments) |
-| `2` | Lean parse or elaboration error |
-| `3` | Rendering error (for example `--fallback=error` met an unknown constant) |
-| `4` | An input or output file could not be read/written |
-
-### Example
-
-Input (`examples/Minimal.lean`):
-
-```lean
-theorem foo (a b : Nat) : a + b = b + a := by
-  exact Nat.add_comm a b
-```
-
-```sh
-lake exe leaventex examples/Minimal.lean --stdout
-```
-
-Output fragment:
-
-```latex
-% Generated by LeaVenTex. Do not edit by hand.
-% Requires: amsmath, amssymb, amsthm, listings, fontenc, inputenc, hyperref.
-\newtheorem{leaventexthm}{Theorem}
-...
-\begin{leaventexthm}[$\operatorname{foo}$]
-\[
-  \forall\ a\ b : \mathbb{N},\ a + b = b + a
-\]
-\end{leaventexthm}
-```
-
-A complete document:
-
-```sh
-lake exe leaventex examples/Basic.lean --standalone --include-proofs -o Basic.tex
-pdflatex Basic.tex
-```
-
-## What gets rendered
-
-- **Statements** are rendered from the *elaborated type* of each declaration, not from
-  the source text. Elaborated implicit arguments are respected and hidden instance
-  arguments are omitted where their binder information says so.
-- **Theorems** get a `leaventexthm` environment. `--include-proofs` adds a `proof`
-  environment containing the original Lean proof in a `lstlisting`, clearly labelled as
-  code. Unicode notation in the listing is emitted through `listings`' `escapeinside`
-  mechanism as the corresponding LaTeX math symbol, so the document still compiles with
-  pdfLaTeX. Tactic scripts are never presented as mathematical prose.
-- **Definitions, axioms and opaque declarations** (with `--definitions`) show their
-  type. Their bodies are not typeset.
-- **Inductive types, structures, instances and `example` commands** are skipped.
-
-Warnings are emitted as `% WARNING` comments in the output and on standard error. Under
-the default `name` fallback an unknown constant is printed as
-`\operatorname{Qualified.Name}(args)`; under `placeholder` it becomes
-`\langle \operatorname{...} \rangle`; under `error` the run aborts with exit code 3.
-
-## Architecture
-
-```
-Main.lean
-└── LeaVenTex/Cli.lean        argument parsing, file I/O, exit codes
-    └── LeaVenTex/Document.lean  environments, document template, proof appendix
-        └── LeaVenTex/Extract.lean  Lean frontend, syntax walk, environment lookup
-            └── LeaVenTex/Render.lean  precedence-aware Expr → LaTeX renderer
-                └── LeaVenTex/Config.lean  configuration and fallback modes
-```
-
-- **Extract** runs `Parser.parseHeader`, `Elab.processHeader` and
-  `Elab.IO.processCommands`, tracks `namespace`/`section`/`end`, finds each declaration
-  in the resulting environment, and records its elaborated type and source range.
-- **Render** is independent of the CLI. It maps expressions to a `Rendered` record of
-  `{ tex, precedence }`, uses a `StateM` state for warnings/errors, and consults the
-  environment for binder information on constants.
-- **Document** assembles preamble, declaration blocks and optional listings from the
-  rendered statements.
-- **Cli** owns all process concerns: reading the file, initialising Lean's search path,
-  printing diagnostics, and writing output.
-
-The renderer can be reused as a library; only `main` touches the filesystem and the
-process environment.
-
-## Tests
-
-```sh
-lake build render-tests
-lake exe render-tests
-```
-
-The suite elaborates real Lean sources through the frontend, checks exact LaTeX for
-representative declarations (arithmetic precedence, powers, quantifier grouping, nested
-logic, lists, pairs), exercises set/sum/derivative name mappings with local notation
-stubs, checks both fallback modes, verifies BOM handling, and verifies that every LaTeX
-environment in the generated fragment and standalone document is balanced.
-
-To reproduce the pdfLaTeX check (requires MiKTeX or TeX Live):
-
-```sh
-powershell -ExecutionPolicy Bypass -File scripts/compile-example.ps1
-```
-
-This builds the CLI, renders `examples/Basic.lean` with definitions and proof listings,
-and compiles the standalone document with `pdflatex`.
-
-## Limitations
-
-LeaVenTex is honest about what it does not do:
-
-1. **Proofs are not formalised into prose.** `--include-proofs` reproduces the original
-   Lean code in a listing (Unicode notation is mapped to its LaTeX math symbol so the
-   listing typesets). This is deliberate: turning tactic scripts into readable
-   mathematics reliably is a different, much larger problem.
-2. **Mathlib is recognised by name, not verified against a Mathlib build.** Constructs
-   such as `Set`, `Finset.sum`, `deriv`, `MeasureTheory.integral`, `Filter.Tendsto` and
-   `Matrix` have dedicated renderers keyed by constant name. The test suite exercises
-   several of these with local stub declarations; this is not a substitute for running
-   against a real Mathlib environment.
-3. **Only pdfLaTeX on the bundled examples was verified.** Generated standalone documents
-   and an included fragment were compiled successfully with MiKTeX 25.12 / pdfLaTeX.
-   Other engines, older TeX distributions and unusual fonts may behave differently.
-   Required packages are `amsmath`, `amssymb`, `amsthm`, `listings`, `fontenc`,
-   `inputenc` and `hyperref`.
-4. **Only top-level declaration forms covered above are emitted.** Inductives,
-   structures, instances, `example`s and nested/local declarations are skipped.
-5. **Unknown syntax falls back.** If a constant has no renderer and no environment
-   binder information, LeaVenTex warns and uses the configured fallback instead of
-   pretending to know the notation.
-6. **Binder grouping is syntactic.** Adjacent quantifiers with identical rendered types
-   are merged (`∀ a b : ℕ, ...`); more elaborate dependent types are rendered one binder
-   at a time.
-7. **The toolchain is pinned.** The frontend API is used directly, so a different Lean
-   version may require changes in `Extract.lean`.
-
-## Contributing and project policies
-
-- [CONTRIBUTING.md](CONTRIBUTING.md) — local checks, style and the review process
-- [docs/CI.md](docs/CI.md) — workflows, secrets and required checks
-- [SECURITY.md](SECURITY.md) — private vulnerability reporting
-- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and [SUPPORT.md](SUPPORT.md)
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** — how to set up the project, run the checks and
+  send a change.
+- **[docs/CI.md](docs/CI.md)** — how the build, tests and security checks work.
+- **[SECURITY.md](SECURITY.md)** — how to report a vulnerability privately.
+- **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** — the kind of community we want to be.
+- **[SUPPORT.md](SUPPORT.md)** — where to ask a question or find help.
+- **[CHANGELOG.md](CHANGELOG.md)** — what has changed so far.
 
 ## Contributors
 
-Thanks to everyone who has contributed to LeaVenTex.
+Thank you to everyone who has helped LeaVenTex grow. 💙
 
 <!-- contributors:start -->
 <!-- contributors:end -->
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+LeaVenTex is released under the MIT License. See [LICENSE](LICENSE).
