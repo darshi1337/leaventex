@@ -1,0 +1,24 @@
+# Default reviewer for repository files
+* @darshi1337
+
+# GitHub Actions workflows and automation
+/.github/workflows/ @darshi1337
+/.github/dependabot.yml @darshi1337
+/scripts/ @darshi1337
+
+# Security and scanner configuration
+/.github/CODEOWNERS @darshi1337
+/.gitleaks.toml @darshi1337
+/SECURITY.md @darshi1337
+/zizmor.yml @darshi1337
+
+# Documentation
+/README.md @darshi1337
+/CONTRIBUTING.md @darshi1337
+/docs/ @darshi1337
+
+# Lean sources and build configuration
+/*.lean @darshi1337
+/LeaVenTex/ @darshi1337
+/lean-toolchain @darshi1337
+/lake-manifest.json @darshi1337

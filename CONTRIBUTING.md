@@ -204,4 +204,8 @@ application form. A maintainer invites you when the fit is clear.
 Review the change, not the person. Say what blocks a merge and what is only a
 suggestion.
 
+Pull requests are automatically routed for review via
+[`.github/CODEOWNERS`](.github/CODEOWNERS), covering workflows, security
+configuration, documentation, and Lean source files.
+
 Current maintainer: [@darshi1337](https://github.com/darshi1337).
