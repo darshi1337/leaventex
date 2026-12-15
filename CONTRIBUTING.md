@@ -135,6 +135,9 @@ check is red, star the repository, then push a commit or reopen the PR.
 - Keep changes narrow. A bug fix should not carry an unrelated refactor.
 - Generated `.tex`, `.pdf` and build output are ignored for a reason. Do not
   commit them.
+- Line endings and indentation are configured in [`.editorconfig`](.editorconfig)
+  and [`.gitattributes`](.gitattributes) (`LF` for text files, `CRLF` for
+  Windows scripts).
 
 ## Commit messages
 
