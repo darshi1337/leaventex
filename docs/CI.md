@@ -47,12 +47,39 @@ powershell -ExecutionPolicy Bypass -File scripts/compile-example.ps1
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
 | `docs.yml` | Push/PR touching markdown | Offline relative-link check with lychee. External links are skipped. |
-| `dependency-review.yml` | Pull request | Fails on high-severity dependency advisories. |
 | `labeler.yml` | Pull request | Applies path-based labels from `.github/labeler.yml`. |
 | `welcome.yml` | First issue / PR | Posts a welcome comment. |
 | `stale.yml` | Daily schedule | Marks and closes abandoned issues and PRs; protects newcomer and security labels. |
 | `auto-merge.yml` | Pull request | Enables auto-merge for patch/minor Dependabot PRs from the same repo. |
 | `scorecard.yml` | Weekly, push, branch protection | Publishes OpenSSF Scorecard results. |
+
+Dependency Review is deliberately not enabled. The package has no dependency
+manifests (`lake-manifest.json` is not tracked) and the Dependency Graph is off
+for this repository, so `actions/dependency-review-action` failed every pull
+request with a 403 from the dependency-graph API. The supply-chain coverage that
+does apply here comes from `security.yml`: a blocking `gitleaks` scan and a
+report-only OSV scan.
+
+### The `pull_request_target` policy
+
+GitHub blocks `pull_request_target` in public repositories by default. That made
+`star-gate.yml`, `labeler.yml` and `welcome.yml` fail on every pull request with
+`startup_failure` and zero jobs, so none of the labelling, greeting or star gate
+side effects ever ran.
+
+The repository therefore carries an Actions event policy that allows the event:
+
+- Settings → Actions → General → policies, or
+  `GET /repos/darshi1337/leaventex/actions/policies`
+- Policy `Allow pull_request_target for trusted automation` (id `34132`), rule
+  `restrict_action_events`.
+
+The rule is an allowlist: a workflow using a trigger event that is not in it will
+not start at all. Add new events to the policy when adding a workflow.
+
+The three workflows are safe under elevated trust because none of them checks
+out or executes pull request code. They only read the API and then post a label
+or a comment, which is exactly the case `pull_request_target` exists for.
 
 ### Automation that writes to the repository
 
@@ -116,6 +143,9 @@ No other secret is required. Workflows that do not need write access set
 - **CI**: reproduce locally with `scripts/check.ps1`. A toolchain mismatch
   usually means `lean-toolchain` changed without updating `Extract.lean`.
 - **docs**: the lychee check is offline; it only reports broken relative links.
+- **`startup_failure` with no jobs**: the workflow uses a trigger event that the
+  repository's Actions event policy does not allow. See
+  [the `pull_request_target` policy](#the-pull_request_target-policy).
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for the contribution process and
 [SECURITY.md](../SECURITY.md) for private vulnerability reporting.
