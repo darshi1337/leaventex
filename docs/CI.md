@@ -53,12 +53,12 @@ powershell -ExecutionPolicy Bypass -File scripts/compile-example.ps1
 | `auto-merge.yml` | Pull request | Enables auto-merge for patch/minor Dependabot PRs from the same repo. |
 | `scorecard.yml` | Weekly, push, branch protection | Publishes OpenSSF Scorecard results. |
 
-Dependency Review is deliberately not enabled. The package has no dependency
-manifests (`lake-manifest.json` is not tracked) and the Dependency Graph is off
-for this repository, so `actions/dependency-review-action` failed every pull
-request with a 403 from the dependency-graph API. The supply-chain coverage that
-does apply here comes from `security.yml`: a blocking `gitleaks` scan and a
-report-only OSV scan.
+Dependency Review is deliberately not enabled. `lake-manifest.json` is tracked,
+but it declares no packages (`"packages": []`), GitHub's dependency graph does
+not parse Lake manifests, and the Dependency Graph is off for this repository,
+so `actions/dependency-review-action` failed every pull request with a 403 from
+the dependency-graph API. The supply-chain coverage that does apply here comes
+from `security.yml`: a blocking `gitleaks` scan and a report-only OSV scan.
 
 ### The `pull_request_target` policy
 
