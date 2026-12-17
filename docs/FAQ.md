@@ -20,7 +20,7 @@ See the [README](../README.md).
 
 LeaVenTex generates LaTeX output. Its bundled PDF compilation script, `scripts/compile-example.ps1`, uses **pdfLaTeX**.
 
-The CLI does not provide a TeX engine selection option. The project's provided PDF workflow is tested with pdfLaTeX; compatibility with other engines is not guaranteed by that workflow.
+The CLI does not provide a TeX engine selection option. Only the bundled examples were verified with pdfLaTeX. CI does not compile PDFs, and compatibility with other engines is not guaranteed.
 
 See the [CI documentation](CI.md).
 
@@ -45,7 +45,7 @@ See the [README](../README.md).
 Yes. Use these CLI options:
 
 - `--definitions`: Includes definitions, axioms and opaque declarations.
-- `--include-proofs`: Includes original Lean proof code as labelled listings.
+- `--include-proofs`: Includes original Lean proof code as labelled listings and appends a Lean sources appendix.
 - `--standalone`: Generates a complete LaTeX document with a preamble.
 - `--stdout`: Prints the generated LaTeX to standard output.
 
