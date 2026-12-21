@@ -11,6 +11,10 @@ The match is by name only. Constants such as `Set`, `Finset.sum`, `deriv` or
 without Mathlib, a local definition with the same name renders the same way (the
 test suite uses such stubs). Nothing here requires Mathlib to be imported.
 
+Runnable examples for sets, sums, derivatives, integrals and matrices live in
+`examples/` and are documented with their expected LaTeX in
+[examples.md](examples.md).
+
 ## Types and sorts
 
 | Lean construct | Emitted LaTeX | Notes |

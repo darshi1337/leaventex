@@ -60,6 +60,18 @@ def renderIn (result : ExtractResult) (suffix : String) : TestM String := do
     renderWithConfig {} (some item.name) item.type result.env? locals
   return rendered.tex
 
+unsafe def checkExample (path : String) (expected : List (String × String)) : TestM Unit := do
+  let source ← IO.FS.readFile path
+  let result ← extractFile source path
+  unless result.errors.isEmpty do
+    for e in result.errors do
+      IO.eprintln e
+    modify fun s => { s with failures := s.failures + 1 }
+    IO.eprintln s!"FAIL {path}: example failed to elaborate"
+    return
+  for (suffix, tex) in expected do
+    check s!"{path}:{suffix}" (← renderIn result suffix) tex
+
 def testSource : String :=
   r#"def Real : Type := Int
 def Set (α : Type) : Type := α → Prop
@@ -158,6 +170,33 @@ unsafe def runTests : IO UInt32 := do
       modify (fun (s : TestState) => { s with failures := s.failures + 1 })
       IO.eprintln s!"FAIL a leading UTF-8 BOM should be ignored (items: {bomResult.items.size})"
       for e in bomResult.errors do IO.eprintln e
+    -- Bundled notation examples must elaborate and render as documented.
+    checkExample "examples/Sets.lean" [
+      ("mem_union", r#"\forall\ x : \mathbb{N},\ s\ t : \mathcal{P}(\mathbb{N}),\ x \in s \cup t \leftrightarrow x \in s \lor x \in t"#),
+      ("subset_union_left", r#"\forall\ s\ t : \mathcal{P}(\mathbb{N}),\ s \subseteq s \cup t"#),
+      ("compl_mem", r#"\forall\ x : \mathbb{N},\ s : \mathcal{P}(\mathbb{N}),\ x \in s^{\complement} \leftrightarrow \neg x \in s"#),
+      ("image_range", r#"\forall\ f : \mathbb{N} \to \mathbb{N},\ s : \mathcal{P}(\mathbb{N}),\ f\,[\,s\,] \subseteq \mathrm{range}(f)"#)
+    ]
+    checkExample "examples/Sums.lean" [
+      ("sum_univ", r#"\forall\ n : \mathbb{N},\ \sum_{k}\ k \cdot n = 0"#),
+      ("sum_range", r#"\forall\ n : \mathbb{N},\ \sum_{k=0}^{n-1}\ k = 0"#),
+      ("sum_over", r#"\forall\ s : \mathrm{Finset}\ \mathbb{N},\ \sum_{k \in s}\ k + 1 = 0"#),
+      ("prod_range", r#"\forall\ n : \mathbb{N},\ \prod_{k=0}^{n-1}\ k = 1"#),
+      ("infinite_sum", r#"\sum'_{k}\ k = 0"#)
+    ]
+    checkExample "examples/Derivatives.lean" [
+      ("deriv_square", r#"\forall\ x : \mathbb{R},\ \mathrm{deriv}(\lambda y : \mathbb{R},\ y \cdot y)(x) = x \cdot x"#),
+      ("hasDerivAt_square", r#"\forall\ x : \mathbb{R},\ \mathrm{HasDerivAt}(\lambda y : \mathbb{R},\ y \cdot y, 2 \cdot x, x)"#)
+    ]
+    checkExample "examples/Integrals.lean" [
+      ("integral_square", r#"\forall\ a\ b : \mathbb{R},\ \int_{a}^{b} \lambda x : \mathbb{R},\ x \cdot x\,dx = a \cdot a"#),
+      ("bochner_integral_square", r#"\forall\ m : \mathbb{R},\ \int \lambda x : \mathbb{R},\ x \cdot x\,dm = m \cdot m"#)
+    ]
+    checkExample "examples/Matrices.lean" [
+      ("matrix_mul_type", r#"\forall\ a : \mathrm{Mat}_{2 \times 3}(\mathbb{R}),\ b : \mathrm{Mat}_{3 \times 4}(\mathbb{R}),\ a \cdot b = a \cdot b"#),
+      ("matrix_transpose", r#"\forall\ a : \mathrm{Mat}_{2 \times 3}(\mathbb{R}),\ a^{\mathsf{T}} = a^{\mathsf{T}}"#),
+      ("matrix_det", r#"\forall\ a : \mathrm{Mat}_{2 \times 2}(\mathbb{R}),\ \det(a) = 0"#)
+    ]
     pure ()).run {}
   if state.failures == 0 then
     IO.println s!"All {state.checks} checks passed."
