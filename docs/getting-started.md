@@ -136,11 +136,16 @@ powershell -ExecutionPolicy Bypass -File scripts/compile-example.ps1
 
 Pass `-InputFile examples/Minimal.lean` to compile a different file.
 
+For sets, sums, derivatives, integrals and matrices, try the five small
+examples listed in [examples.md](examples.md). Each one is self-contained,
+needs no Mathlib and shows the expected rendered LaTeX.
+
 ## 6. Where to go next
 
 - Run `lake exe leaventex --help` for every option, including `--fallback`.
 - Read [rendering.md](rendering.md) to see which Lean constructs have dedicated
   LaTeX and what happens to unknown constants.
+- Browse the runnable notation examples in [examples.md](examples.md).
 - Read [architecture.md](architecture.md) for how the modules fit together.
 - Check [FAQ.md](FAQ.md) for common questions and [CI.md](CI.md) for the checks
   that run on every pull request.
