@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="LeaVenTex — an open-source Lean 4 to LaTeX converter" width="820">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo.svg" alt="LeaVenTex — an open-source Lean 4 to LaTeX converter" width="820">
+  </picture>
 </p>
 
 <h1 align="center">Welcome to LeaVenTex</h1>
