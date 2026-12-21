@@ -9,8 +9,9 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Start by running it
 
-Read the [README](README.md) first, then build and run the tool on the bundled
-example:
+Read the [README](README.md) and follow the
+[getting-started tutorial](docs/getting-started.md) first, then build and run
+the tool on the bundled example:
 
 ```sh
 lake build

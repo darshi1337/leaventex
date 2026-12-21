@@ -69,6 +69,7 @@ LeaVenTex is built with Lean `v4.36.0` and needs no Mathlib for its core example
 You do not need to be a Lean expert to help. Documentation fixes, clearer wording,
 extra examples and friendly bug reports are all valuable.
 
+- **[docs/getting-started.md](docs/getting-started.md)** — a step-by-step first run, from install to a compiled PDF.
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** — how to set up the project, run the checks and
   send a change.
 - **[docs/CI.md](docs/CI.md)** — how the build, tests and security checks work.
