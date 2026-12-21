@@ -1,4 +1,5 @@
 import Lean
+import LeaVenTex.Cli
 import LeaVenTex.Document
 
 /-! A small end-to-end test suite for the LeaVenTex renderer.
@@ -197,6 +198,13 @@ unsafe def runTests : IO UInt32 := do
       ("matrix_transpose", r#"\forall\ a : \mathrm{Mat}_{2 \times 3}(\mathbb{R}),\ a^{\mathsf{T}} = a^{\mathsf{T}}"#),
       ("matrix_det", r#"\forall\ a : \mathrm{Mat}_{2 \times 2}(\mathbb{R}),\ \det(a) = 0"#)
     ]
+    let checkOpts := match LeaVenTex.Cli.parseArgs ["--check", "examples/Minimal.lean"] {} with
+      | .ok opts => opts.check && opts.input == some "examples/Minimal.lean"
+      | .error _ => false
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if !checkOpts then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln "FAIL --check should be parsed as a flag with an input file"
     pure ()).run {}
   if state.failures == 0 then
     IO.println s!"All {state.checks} checks passed."

@@ -12,6 +12,7 @@ structure CliOptions where
   output : Option String := none
   cfg : Config := {}
   stdout : Bool := false
+  check : Bool := false
   help : Bool := false
   version : Bool := false
 
@@ -25,6 +26,7 @@ def helpText : String :=
     "Options:",
     "  -o, --output <file>     Write LaTeX to <file> (default: <input>.tex)",
     "      --stdout            Write LaTeX to standard output",
+    "      --check             Parse and elaborate only; write no LaTeX",
     "      --theorems-only     Include only theorems (the default)",
     "      --definitions       Also include definitions, axioms and opaque declarations",
     "      --include-proofs    Include original Lean proofs and a source appendix",
@@ -74,6 +76,8 @@ partial def parseArgs (args : List String) (opts : CliOptions) : Except String C
       parseArgs rest { opts with cfg := { opts.cfg with standalone := true } }
     else if arg == "--stdout" then
       parseArgs rest { opts with stdout := true }
+    else if arg == "--check" then
+      parseArgs rest { opts with check := true }
     else if arg.startsWith "--fallback=" then
       let mode := (arg.drop "--fallback=".length).copy
       match parseFallback mode with
@@ -152,6 +156,8 @@ unsafe def main (args : List String) : IO UInt32 := do
               IO.eprintln ""
           IO.eprintln "error: Lean reported errors; no LaTeX was written."
           return 2
+        if opts.check then
+          return 0
         let doc := buildDocument inputPath result.items opts.cfg result.env?
         printWarnings doc.warnings
         if !doc.errors.isEmpty then

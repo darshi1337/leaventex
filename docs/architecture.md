@@ -99,7 +99,11 @@ preamble.
 `Cli.lean` is the only module that touches the filesystem or process state. It
 parses arguments into `CliOptions`, reads the input file, calls `extractFile`
 then `buildDocument`, prints Lean messages and renderer warnings, and maps
-failures to exit codes:
+failures to exit codes. `--check` stops after `extractFile`: it prints Lean
+messages and returns 0 when elaboration succeeds, without calling
+`buildDocument` or writing any output.
+
+Exit codes:
 
 | Exit code | Meaning |
 | --- | --- |
