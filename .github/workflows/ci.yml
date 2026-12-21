@@ -60,3 +60,16 @@ jobs:
           actual=$(lake exe leaventex --version)
           test "$actual" = "leaventex $expected" || { echo "::error::--version printed '$actual', expected 'leaventex $expected'"; exit 1; }
           echo "CLI reports $actual."
+
+      - name: Smoke-test --check
+        run: |
+          rm -f "$RUNNER_TEMP/check-out.tex"
+          lake exe leaventex examples/Minimal.lean --check -o "$RUNNER_TEMP/check-out.tex"
+          test ! -e "$RUNNER_TEMP/check-out.tex" || { echo "::error::--check wrote an output file"; exit 1; }
+          printf 'theorem broken : = := by\n' > "$RUNNER_TEMP/broken.lean"
+          set +e
+          lake exe leaventex "$RUNNER_TEMP/broken.lean" --check
+          code=$?
+          set -e
+          test "$code" -eq 2 || { echo "::error::--check on a syntax error exited $code, expected 2"; exit 1; }
+          echo "--check wrote no file and reported the elaboration error."
