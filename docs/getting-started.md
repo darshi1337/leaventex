@@ -69,6 +69,7 @@ The expected output is:
 \lstset{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=single,escapeinside={(*@}{@*)}}
 
 \begin{leaventexthm}[$\operatorname{foo}$]
+\label{leaventex:thm:foo}
 \[
   \forall\ a\ b : \mathbb{N},\ a + b = b + a
 \]

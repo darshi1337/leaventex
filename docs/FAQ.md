@@ -64,3 +64,16 @@ For setup and troubleshooting, see the [Contributing Guide](../CONTRIBUTING.md) 
 - [CI Documentation](CI.md) – Build, test and documentation checks.
 - [Support](../SUPPORT.md) – Getting help.
 - [Minimal Example](../examples/Minimal.lean) – A basic Lean input example.
+
+## 8. How do I cross-reference a theorem?
+
+Each declaration gets a deterministic label of the form
+`\label{leaventex:<kind>:<encoded name>}`, for example
+`\label{leaventex:thm:foo}` or
+`\label{leaventex:thm:LeaVenTexExamples.mem_00005funion}` for
+`LeaVenTexExamples.mem_union`. The kind is `thm`, `def`, `ax` or `op`; dots are
+kept and other non-alphanumeric characters are encoded as `_` plus a six-digit
+hexadecimal code point, so different names cannot collide.
+
+Use `\ref{leaventex:thm:foo}` in your document. Pass `--no-labels` if you do not
+want labels emitted. See the [rendering reference](rendering.md#known-gaps-and-limitations).
