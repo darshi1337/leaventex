@@ -1,4 +1,5 @@
 import LeaVenTex.Document
+import LeaVenTex.Version
 
 namespace LeaVenTex
 
@@ -12,6 +13,7 @@ structure CliOptions where
   cfg : Config := {}
   stdout : Bool := false
   help : Bool := false
+  version : Bool := false
 
 def helpText : String :=
   String.intercalate "\n" [
@@ -28,6 +30,7 @@ def helpText : String :=
     "      --include-proofs    Include original Lean proofs and a source appendix",
     "      --standalone        Emit a complete document with preamble and \\begin{document}",
     "      --fallback <mode>   Unknown-constant policy: name (default), placeholder, error",
+    "  -V, --version           Print the version and exit",
     "  -h, --help              Show this help",
     "",
     "Exit codes:",
@@ -49,6 +52,7 @@ partial def parseArgs (args : List String) (opts : CliOptions) : Except String C
   match args with
   | [] => .ok opts
   | "--help" :: _ | "-h" :: _ => .ok { opts with help := true }
+  | "--version" :: _ | "-V" :: _ => .ok { opts with version := true }
   | "-o" :: output :: rest | "--output" :: output :: rest =>
     parseArgs rest { opts with output := some output }
   | "-o" :: [] | "--output" :: [] =>
@@ -106,6 +110,9 @@ unsafe def main (args : List String) : IO UInt32 := do
   | .ok opts =>
     if opts.help then
       IO.println helpText
+      return 0
+    else if opts.version then
+      IO.println s!"leaventex {version}"
       return 0
     else
       match opts.input with

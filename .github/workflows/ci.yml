@@ -53,3 +53,10 @@ jobs:
           lake exe leaventex examples/Minimal.lean --stdout > "$RUNNER_TEMP/minimal.tex"
           grep -q 'leaventexthm' "$RUNNER_TEMP/minimal.tex"
           echo "CLI produced a valid LaTeX theorem block."
+
+      - name: Smoke-test the version flag
+        run: |
+          expected=$(sed -n 's/^[[:space:]]*version := v!"\([^"]*\)".*/\1/p' lakefile.lean | head -n 1)
+          actual=$(lake exe leaventex --version)
+          test "$actual" = "leaventex $expected" || { echo "::error::--version printed '$actual', expected 'leaventex $expected'"; exit 1; }
+          echo "CLI reports $actual."
