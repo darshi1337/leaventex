@@ -130,5 +130,6 @@ failures to exit codes:
 - Precedence changes are deliberate; `Tests.lean` compares exact strings so an
   accidental parenthesis change fails the suite.
 
-See [CI.md](CI.md) for the checks that guard these modules and
-[CONTRIBUTING.md](../CONTRIBUTING.md) for the contribution process.
+See [CI.md](CI.md) for the checks that guard these modules, [rendering.md](rendering.md)
+for the Lean-to-LaTeX table, and [CONTRIBUTING.md](../CONTRIBUTING.md) for the
+contribution process.
