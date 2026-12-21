@@ -93,6 +93,16 @@ lake exe leaventex examples/Minimal.lean
 
 This writes `examples/Minimal.tex`. Use `-o <file>` to choose another path.
 
+Pass `-` as the input path to read Lean source from standard input. Output goes
+to standard output unless you pass `-o`:
+
+```sh
+printf 'theorem foo (a b : Nat) : a + b = b + a := by\n  exact Nat.add_comm a b\n' \
+  | lake exe leaventex - --stdout
+```
+
+Errors in piped input refer to `(stdin)` so they are easy to recognise.
+
 ## 4. Generate a standalone document
 
 Pass `--standalone` to get a complete document with a preamble, `\title`,

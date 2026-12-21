@@ -205,6 +205,13 @@ unsafe def runTests : IO UInt32 := do
     if !checkOpts then
       modify (fun (s : TestState) => { s with failures := s.failures + 1 })
       IO.eprintln "FAIL --check should be parsed as a flag with an input file"
+    let stdinOpts := match LeaVenTex.Cli.parseArgs ["-"] {} with
+      | .ok opts => opts.input == some "-"
+      | .error _ => false
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if !stdinOpts then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln "FAIL '-' should be accepted as the stdin input path"
     pure ()).run {}
   if state.failures == 0 then
     IO.println s!"All {state.checks} checks passed."
