@@ -33,7 +33,7 @@ powershell -ExecutionPolicy Bypass -File scripts/compile-example.ps1
 
 | Workflow | Job | What it does |
 | --- | --- | --- |
-| `ci.yml` | `build-and-test` | Installs elan, builds the library and CLI, builds and runs `render-tests`, smoke-tests the CLI on `examples/Minimal.lean`, checks that `--version` reports the `lakefile.lean` version, checks that `--check` writes no file and maps a syntax error to exit code 2, and checks stdin input with `-` (both `--stdout` and the default stdout). |
+| `ci.yml` | `build-and-test` | Installs elan, builds the library and CLI, builds and runs `render-tests`, smoke-tests the CLI on `examples/Minimal.lean`, checks that `--version` reports the `lakefile.lean` version, checks that `--check` writes no file and maps a syntax error to exit code 2, checks stdin input with `-` (both `--stdout` and the default stdout), and runs `examples/LibraryUsage.lean` through the library. |
 | `consistency.yml` | `versions` | Checks that the version in `lakefile.lean` matches the latest released section of `CHANGELOG.md` and the CLI version in `LeaVenTex/Version.lean`, and that `lean-toolchain` matches the version quoted in `README.md`. |
 | `consistency.yml` | `actionlint`, `zizmor` | Lints the workflows. `zizmor.yml` pins every action by SHA except OpenSSF Scorecard. |
 | `consistency.yml` | `pr-title` | Warn-only check that the PR title looks like `type: summary`. |

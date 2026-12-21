@@ -91,3 +91,10 @@ jobs:
           test "$code" -eq 2 || { echo "::error::stdin syntax error exited $code, expected 2"; exit 1; }
           grep -q '(stdin)' "$RUNNER_TEMP/stdin-err.txt" || { echo "::error::stdin error should mention (stdin)"; exit 1; }
           echo "stdin input works with --stdout, default stdout and error context."
+
+      - name: Run the library usage example
+        run: |
+          lake env lean examples/LibraryUsage.lean > "$RUNNER_TEMP/library.tex"
+          grep -q 'LibraryExample.refl' "$RUNNER_TEMP/library.tex"
+          grep -q 'label{leaventex:thm:LibraryExample.refl}' "$RUNNER_TEMP/library.tex"
+          echo "examples/LibraryUsage.lean rendered a declaration through the library."

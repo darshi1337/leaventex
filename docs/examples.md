@@ -1,7 +1,9 @@
 # Notation examples
 
 Five small, self-contained files under `examples/` show the
-name-recognised renderers in action without requiring Mathlib:
+name-recognised renderers in action without requiring Mathlib (a sixth,
+[`examples/LibraryUsage.lean`](../examples/LibraryUsage.lean), shows
+[using the library directly](library.md)):
 
 | File | Family |
 | --- | --- |
