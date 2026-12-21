@@ -17,6 +17,7 @@ structure Config where
   includeDefinitions : Bool := false
   includeProofs : Bool := false
   standalone : Bool := false
+  labels : Bool := true
   deriving Repr, Inhabited
 
 end LeaVenTex

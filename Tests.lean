@@ -156,7 +156,18 @@ unsafe def runTests : IO UInt32 := do
     let fragment := buildDocument "Test.lean" result.items {} result.env?
     checkContains "fragment preamble" fragment.latex "\\newtheorem{leaventexthm}"
     checkContains "fragment theorem" fragment.latex "\\begin{leaventexthm}"
+    checkContains "fragment label" fragment.latex "\\label{leaventex:thm:precedence}"
     checkEnvironmentBalance "fragment" fragment.latex
+    let noLabels := buildDocument "Test.lean" result.items { labels := false } result.env?
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if noLabels.latex.contains "\\label{" then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln "FAIL labels should be omitted when labels := false"
+    let escapedItem : Item := {
+      name := `LeaVenTexExamples.mem_union, kind := .theorem, type := .sort .zero, source := "" }
+    check "label encoding"
+      (LeaVenTex.labelFor escapedItem)
+      "leaventex:thm:LeaVenTexExamples.mem_00005funion"
     let standalone := buildDocument "Test.lean" result.items
       { includeProofs := true, standalone := true } result.env?
     checkContains "standalone class" standalone.latex "\\documentclass"

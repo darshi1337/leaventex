@@ -236,8 +236,12 @@ and names escape LaTeX specials (`\`, `{`, `}`, `_`, `%`, `&`, `#`, `$`, `^`,
 - **Fixed notation.** Matrix types always render as `\mathrm{Mat}_{m \times n}(α)`,
   big operators are fixed to `\sum`/`\prod`/`\sum'`, and integrals always end in
   `\,dx` or `\,dμ`. These are not configurable yet.
-- **No cross-references or grouping.** There is no `\label` emission and no
-  grouping by namespace or section.
+- **Labels but no automatic cross-references.** Each declaration gets a stable
+  `\label{leaventex:<kind>:<encoded name>}` (kind is `thm`, `def`, `ax` or `op`;
+  dots stay and other non-alphanumeric characters become `_` plus a six-digit
+  hex code point). Pass `--no-labels` to omit them. No `\ref` links are
+  generated, and declarations are emitted in source order without namespace
+  grouping.
 - **Name-based recognition.** A constant is rendered only if its fully
   qualified name matches a case in `knownConst`. Aliases, wrappers and Mathlib
   renames fall back unless a case is added.

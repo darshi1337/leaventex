@@ -92,7 +92,9 @@ matching environment (`leaventexthm`, `leaventexdef`, `leaventexax`,
 sources. Warnings are emitted as `% WARNING` comments at the top of the output;
 errors from `--fallback=error` are returned to the caller and nothing is written.
 `--standalone` prepends `standaloneHead`, which adds the document class and
-preamble.
+preamble. By default each declaration block carries a stable
+`\label{leaventex:<kind>:<encoded name>}`; `--no-labels` (`cfg.labels := false`)
+omits it.
 
 ### 4. CLI (`Cli.lean`)
 
