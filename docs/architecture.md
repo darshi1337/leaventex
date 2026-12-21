@@ -101,7 +101,9 @@ parses arguments into `CliOptions`, reads the input file, calls `extractFile`
 then `buildDocument`, prints Lean messages and renderer warnings, and maps
 failures to exit codes. `--check` stops after `extractFile`: it prints Lean
 messages and returns 0 when elaboration succeeds, without calling
-`buildDocument` or writing any output.
+`buildDocument` or writing any output. Passing `-` as the input path reads
+standard input and uses `(stdin)` as the source name in messages and titles;
+output defaults to standard output for stdin input unless `-o` is given.
 
 Exit codes:
 

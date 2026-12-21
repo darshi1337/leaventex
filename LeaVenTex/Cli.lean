@@ -22,6 +22,7 @@ def helpText : String :=
     "",
     "Usage:",
     "  leaventex <input.lean> [options]",
+    "  leaventex - [options]   Read Lean source from standard input (writes to stdout by default)",
     "",
     "Options:",
     "  -o, --output <file>     Write LaTeX to <file> (default: <input>.tex)",
@@ -83,7 +84,7 @@ partial def parseArgs (args : List String) (opts : CliOptions) : Except String C
       match parseFallback mode with
       | .ok m => parseArgs rest { opts with cfg := { opts.cfg with fallback := m } }
       | .error e => .error e
-    else if arg.startsWith "-" then
+    else if arg.startsWith "-" && arg != "-" then
       .error s!"unknown option '{arg}'"
     else
       match opts.input with
@@ -125,12 +126,19 @@ unsafe def main (args : List String) : IO UInt32 := do
         IO.eprintln helpText
         return 1
       | some inputPath =>
+        let fromStdin := inputPath == "-"
+        let sourceName := if fromStdin then "(stdin)" else inputPath
         let contents? ←
           try
-            let contents ← IO.FS.readFile (System.FilePath.mk inputPath)
-            pure (some contents)
+            if fromStdin then
+              let stdin ← IO.getStdin
+              let contents ← stdin.readToEnd
+              pure (some contents)
+            else
+              let contents ← IO.FS.readFile (System.FilePath.mk inputPath)
+              pure (some contents)
           catch e =>
-            IO.eprintln s!"error: cannot read '{inputPath}': {e}"
+            IO.eprintln s!"error: cannot read '{sourceName}': {e}"
             pure none
         let some contents := contents?
           | return 4
@@ -138,7 +146,7 @@ unsafe def main (args : List String) : IO UInt32 := do
         enableInitializersExecution
         let result? ←
           try
-            let result ← extractFile contents inputPath
+            let result ← extractFile contents sourceName
             pure (some result)
           catch e =>
             IO.eprintln s!"error: Lean elaboration failed: {e}"
@@ -158,14 +166,14 @@ unsafe def main (args : List String) : IO UInt32 := do
           return 2
         if opts.check then
           return 0
-        let doc := buildDocument inputPath result.items opts.cfg result.env?
+        let doc := buildDocument sourceName result.items opts.cfg result.env?
         printWarnings doc.warnings
         if !doc.errors.isEmpty then
           for message in doc.errors do
             IO.eprintln s!"error: {message}"
           IO.eprintln "error: rendering aborted because --fallback=error was selected."
           return 3
-        if opts.stdout then
+        if opts.stdout || (fromStdin && opts.output.isNone) then
           IO.print doc.latex
           return 0
         else
