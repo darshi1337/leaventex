@@ -69,6 +69,7 @@ extra examples and friendly bug reports are all valuable.
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** — how to set up the project, run the checks and
   send a change.
 - **[docs/CI.md](docs/CI.md)** — how the build, tests and security checks work.
+- **[docs/architecture.md](docs/architecture.md)** — the modules and how a Lean file becomes LaTeX.
 - **[SECURITY.md](SECURITY.md)** — how to report a vulnerability privately.
 - **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** — the kind of community we want to be.
 - **[SUPPORT.md](SUPPORT.md)** — where to ask a question or find help.

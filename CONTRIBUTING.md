@@ -125,7 +125,9 @@ check is red, star the repository, then push a commit or reopen the PR.
 
 ## Code style
 
-- Lean code follows the layout of the existing modules in `LeaVenTex/`. Keep
+- Lean code follows the layout of the existing modules in `LeaVenTex/`. The
+  module map and data flow are described in
+  [docs/architecture.md](docs/architecture.md). Keep
   `Cli.lean` as the only module that touches the filesystem or process state;
   `Render.lean` stays a pure library.
 - Add a test to `Tests.lean` for every rendering rule you change. The suite
