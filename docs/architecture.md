@@ -139,5 +139,5 @@ Exit codes:
   accidental parenthesis change fails the suite.
 
 See [CI.md](CI.md) for the checks that guard these modules, [rendering.md](rendering.md)
-for the Lean-to-LaTeX table, and [CONTRIBUTING.md](../CONTRIBUTING.md) for the
-contribution process.
+for the Lean-to-LaTeX table, [library.md](library.md) for using the modules directly
+from Lean code, and [CONTRIBUTING.md](../CONTRIBUTING.md) for the contribution process.
