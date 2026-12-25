@@ -1,0 +1,19 @@
+{
+  "name": "LeaVenTex Lean 4 Development",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "args": {
+      "INSTALL_TEX": "false"
+    }
+  },
+  "workspaceFolder": "/workspaces/leaventex",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "leanprover.lean4"
+      ]
+    }
+  },
+  "postCreateCommand": "elan show && lake build",
+  "remoteUser": "root"
+}
