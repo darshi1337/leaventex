@@ -223,6 +223,82 @@ unsafe def runTests : IO UInt32 := do
     if !stdinOpts then
       modify (fun (s : TestState) => { s with failures := s.failures + 1 })
       IO.eprintln "FAIL '-' should be accepted as the stdin input path"
+    -- --diagnostics CLI option parsing
+    let diagJsonOpts := match LeaVenTex.Cli.parseArgs ["--diagnostics", "json", "examples/Minimal.lean"] {} with
+      | .ok opts => opts.diagnostics == DiagnosticsFormat.json && opts.input == some "examples/Minimal.lean"
+      | .error _ => false
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if !diagJsonOpts then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln "FAIL --diagnostics json should be parsed"
+    let diagEqOpts := match LeaVenTex.Cli.parseArgs ["--diagnostics=json", "examples/Minimal.lean"] {} with
+      | .ok opts => opts.diagnostics == DiagnosticsFormat.json
+      | .error _ => false
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if !diagEqOpts then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln "FAIL --diagnostics=json should be parsed"
+    let diagBadOpts := match LeaVenTex.Cli.parseArgs ["--diagnostics", "xml", "examples/Minimal.lean"] {} with
+      | .ok _ => false
+      | .error _ => true
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if !diagBadOpts then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln "FAIL --diagnostics xml should be rejected"
+    let hasDiagEntry (jsonStr expectedSev expectedFile : String) : Bool :=
+      match Lean.Json.parse jsonStr with
+      | .error _ => false
+      | .ok j =>
+        let verOk := match j.getObjValAs? Nat "version" with
+          | .ok 1 => true
+          | _ => false
+        let arrOk := match j.getObjValAs? (Array Lean.Json) "diagnostics" with
+          | .ok arr =>
+            match arr[0]? with
+            | some entry =>
+              let sevOk := match entry.getObjValAs? String "severity" with
+                | .ok s => s == expectedSev
+                | _ => false
+              let fileOk := match entry.getObjValAs? String "file" with
+                | .ok f => f == expectedFile
+                | _ => false
+              let msgOk := match entry.getObjValAs? String "message" with
+                | .ok m => !m.isEmpty
+                | _ => false
+              let rangeOk := match entry.getObjVal? "range" with
+                | .ok r => (r.getObjVal? "start").isOk && (r.getObjVal? "end").isOk
+                | .error _ => false
+              sevOk && fileOk && msgOk && rangeOk
+            | none => false
+          | _ => false
+        verOk && arrOk
+    -- Diagnostics: renderer warning + JSON schema
+    let warnSource := "def helper : Nat := 1\ntheorem uses_helper : helper = 1 := rfl\n"
+    let warnExtract ← extractFile warnSource "Warn.lean"
+    let warnDoc := buildDocument "Warn.lean" warnExtract.items {} warnExtract.env?
+    let warnDiags := warnExtract.diagnostics ++ warnDoc.diagnostics
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if warnDiags.size != 1 || warnDiags[0]!.severity != DiagnosticSeverity.warning ||
+       warnDiags[0]!.file != some "Warn.lean" || warnDiags[0]!.range.isNone then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln s!"FAIL expected 1 warning diagnostic with file and range, got {repr warnDiags}"
+    let warnJsonStr := LeaVenTex.Cli.diagnosticsToJson warnDiags
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if !hasDiagEntry warnJsonStr "warning" "Warn.lean" then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln s!"FAIL warning JSON did not match schema:\n{warnJsonStr}"
+    -- Diagnostics: Lean elaboration error + JSON schema
+    let errExtract ← extractFile "theorem broken : = := by\n" "Err.lean"
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if errExtract.diagnostics.isEmpty || errExtract.diagnostics[0]!.severity != DiagnosticSeverity.error ||
+       errExtract.diagnostics[0]!.file != some "Err.lean" || errExtract.diagnostics[0]!.range.isNone then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln s!"FAIL expected error diagnostic with file and range, got {repr errExtract.diagnostics}"
+    let errJsonStr := LeaVenTex.Cli.diagnosticsToJson errExtract.diagnostics
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if !hasDiagEntry errJsonStr "error" "Err.lean" then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln s!"FAIL error JSON did not match schema:\n{errJsonStr}"
     pure ()).run {}
   if state.failures == 0 then
     IO.println s!"All {state.checks} checks passed."
