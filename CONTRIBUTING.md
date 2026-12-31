@@ -138,7 +138,7 @@ CI runs on Ubuntu with the pinned Lean toolchain:
 - dependency review, Gitleaks, OSV (report-only), OpenSSF Scorecard
 - an offline markdown link check
 
-CI **does not** run `pdflatex`. Hosted runners do not ship a TeX distribution.
+The standalone example workflow installs TeX and runs `pdflatex` on pushes and pull requests that touch its [input paths](.github/workflows/pdflatex.yml).
 If your change affects generated LaTeX, run `scripts/compile-example.ps1`
 locally and say what you compiled in the PR text.
 
