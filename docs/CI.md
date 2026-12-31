@@ -10,7 +10,9 @@ The default branch is `master`.
 
 Run `bash scripts/check-tex-engines.sh` with Lake and both engines on PATH.
 On Ubuntu install `texlive-xetex`, `texlive-luatex`, `texlive-latex-recommended`,
-`lmodern` and `cm-super` for the engines and Latin Modern and T1 fonts.
+`texlive-fonts-recommended`, `lmodern` and `cm-super`. XeLaTeX needs the
+Zapf Dingbats metrics (`pzdr`) used by hyperref. The recommended fonts supply
+these even when installing with `--no-install-recommends`.
 Both use the same generated Basic document with definitions and proofs.
 Each engine writes a separate PDF in a temporary directory. A missing engine,
 a TeX error or an empty PDF fails the check. This covers the example’s fonts
