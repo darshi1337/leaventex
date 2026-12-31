@@ -6,6 +6,16 @@ This repository uses the same GitHub automation layout as
 package. All workflows live in [`.github/workflows/`](../.github/workflows/ci.yml).
 The default branch is `master`.
 
+## XeLaTeX and LuaLaTeX
+
+Run `bash scripts/check-tex-engines.sh` with Lake and both engines on PATH.
+On Ubuntu install `texlive-xetex`, `texlive-luatex`, `texlive-latex-recommended`,
+`lmodern` and `cm-super` for the engines and Latin Modern and T1 fonts.
+Both use the same generated Basic document with definitions and proofs.
+Each engine writes a separate PDF in a temporary directory. A missing engine,
+a TeX error or an empty PDF fails the check. This covers the example’s fonts
+and notation only.
+
 ## Running the same checks locally
 
 ```sh
