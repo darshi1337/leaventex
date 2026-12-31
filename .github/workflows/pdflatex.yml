@@ -1,0 +1,46 @@
+name: Compile standalone example
+on:
+  push:
+    paths: &inputs
+      - 'LeaVenTex/**'
+      - 'examples/**'
+      - 'scripts/**'
+      - 'lean-toolchain'
+      - 'lakefile.*'
+      - 'Main.lean'
+      - '.github/workflows/pdflatex.yml'
+  pull_request:
+    paths: *inputs
+
+permissions:
+  contents: read
+
+jobs:
+  pdflatex:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # elan reads lean-toolchain and downloads v4.36.0 on first use. Installing
+      # it with no default toolchain avoids pulling a second, unused SDK.
+      - name: Install elan
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://elan.lean-lang.org/elan-init.sh \
+            | sh -s -- -y --no-modify-path --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" --version
+
+      - name: Install pdfLaTeX and document packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends texlive-latex-recommended cm-super
+      - name: Render and compile Basic
+        run: |
+          lake build
+          lake exe leaventex examples/Basic.lean --definitions --include-proofs --standalone -o "$RUNNER_TEMP/example.tex"
+          cd "$RUNNER_TEMP"
+          pdflatex -interaction=nonstopmode -halt-on-error -file-line-error example.tex
+          test -s example.pdf
