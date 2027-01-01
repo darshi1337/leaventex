@@ -61,6 +61,14 @@ def renderIn (result : ExtractResult) (suffix : String) : TestM String := do
     renderWithConfig {} (some item.name) item.type result.env? locals
   return rendered.tex
 
+def renderInConfig (result : ExtractResult) (suffix : String)
+    (cfg : Config) : TestM String := do
+  let item ← findItem result suffix
+  let locals : NameSet := result.items.foldl (fun acc i => acc.insert i.name) {}
+  let (rendered, _warnings, _errors) :=
+    renderWithConfig cfg (some item.name) item.type result.env? locals
+  return rendered.tex
+
 unsafe def checkExample (path : String) (expected : List (String × String)) : TestM Unit := do
   let source ← IO.FS.readFile path
   let result ← extractFile source path
@@ -266,6 +274,70 @@ unsafe def runTests : IO UInt32 := do
       ("prod_range", r#"\forall\ n : \mathbb{N},\ \prod_{k=0}^{n-1}\ k = 1"#),
       ("infinite_sum", r#"\sum'_{k}\ k = 0"#)
     ]
+
+    -- Big operator limit style tests
+    let sumsResult ← extractFile
+      (← IO.FS.readFile "examples/Sums.lean") "examples/Sums.lean"
+
+    -- Default output must match auto.
+    check "default matches auto"
+      (← renderIn sumsResult "sum_range")
+      (← renderInConfig sumsResult "sum_range"
+        { bigOperatorLimits := .auto })
+
+    let sumInline ← renderInConfig sumsResult "sum_range"
+      { bigOperatorLimits := BigOperatorLimitStyle.inline }
+    let sumDisplay ← renderInConfig sumsResult "sum_range"
+      { bigOperatorLimits := BigOperatorLimitStyle.display }
+
+    let prodInline ← renderInConfig sumsResult "prod_range"
+      { bigOperatorLimits := BigOperatorLimitStyle.inline }
+    let prodDisplay ← renderInConfig sumsResult "prod_range"
+      { bigOperatorLimits := BigOperatorLimitStyle.display }
+
+    checkContains "sum inline limits" sumInline "\\nolimits"
+    checkContains "sum display limits" sumDisplay "\\limits"
+    checkContains "product inline limits" prodInline "\\nolimits"
+    checkContains "product display limits" prodDisplay "\\limits"
+
+    let multiSumInline ← renderInConfig sumsResult "sum_multiple_binders"
+      { bigOperatorLimits := BigOperatorLimitStyle.inline }
+    let multiSumDisplay ← renderInConfig sumsResult "sum_multiple_binders"
+      { bigOperatorLimits := BigOperatorLimitStyle.display }
+
+    let multiProdInline ← renderInConfig sumsResult "prod_multiple_binders"
+      { bigOperatorLimits := BigOperatorLimitStyle.inline }
+    let multiProdDisplay ← renderInConfig sumsResult "prod_multiple_binders"
+      { bigOperatorLimits := BigOperatorLimitStyle.display }
+
+    check "multiple sum inline count"
+      (toString (countOccurrences multiSumInline "\\nolimits")) "2"
+    check "multiple sum display count"
+      (toString (countOccurrences multiSumDisplay "\\limits")) "2"
+    check "multiple product inline count"
+      (toString (countOccurrences multiProdInline "\\nolimits")) "2"
+    check "multiple product display count"
+      (toString (countOccurrences multiProdDisplay "\\limits")) "2"
+
+    let inlineOpts := match LeaVenTex.Cli.parseArgs
+      ["--big-operator-limits", "inline", "input.lean"] {} with
+      | .ok opts => opts.cfg.bigOperatorLimits == BigOperatorLimitStyle.inline
+      | .error _ => false
+
+    let displayOpts := match LeaVenTex.Cli.parseArgs
+      ["--big-operator-limits=display", "input.lean"] {} with
+      | .ok opts => opts.cfg.bigOperatorLimits == BigOperatorLimitStyle.display
+      | .error _ => false
+
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if !inlineOpts then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln "FAIL inline option parsing"
+
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if !displayOpts then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln "FAIL display option parsing"
     checkExample "examples/Derivatives.lean" [
       ("deriv_square", r#"\forall\ x : \mathbb{R},\ \mathrm{deriv}(\lambda y : \mathbb{R},\ y \cdot y)(x) = x \cdot x"#),
       ("hasDerivAt_square", r#"\forall\ x : \mathbb{R},\ \mathrm{HasDerivAt}(\lambda y : \mathbb{R},\ y \cdot y, 2 \cdot x, x)"#)

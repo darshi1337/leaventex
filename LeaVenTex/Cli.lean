@@ -34,6 +34,7 @@ def helpText : String :=
     "      --include-proofs    Include original Lean proofs and a source appendix",
     "      --standalone        Emit a complete document with preamble and \\begin{document}",
     "      --no-labels         Do not emit \\label for declarations",
+    "      --big-operator-limits <style>  Big operator limits: auto, inline, display",
     "      --group-namespaces  Group declarations under namespace headings",
     "      --fallback <mode>   Unknown-constant policy: name (default), placeholder, error",
     "      --diagnostics <fmt> Diagnostics format: text (default), json",
@@ -61,6 +62,13 @@ def parseDiagnostics (s : String) : Except String DiagnosticsFormat :=
   | "json" => .ok .json
   | _ => .error s!"unknown diagnostics format '{s}' (expected text or json)"
 
+def parseBigOperatorLimitStyle (s : String) : Except String BigOperatorLimitStyle :=
+  match s with
+  | "auto" => .ok .auto
+  | "inline" => .ok .inline
+  | "display" => .ok .display
+  | _ => .error s!"unknown big operator limit style '{s}' (expected auto, inline or display)"
+
 partial def parseArgs (args : List String) (opts : CliOptions) : Except String CliOptions :=
   match args with
   | [] => .ok opts
@@ -82,6 +90,15 @@ partial def parseArgs (args : List String) (opts : CliOptions) : Except String C
     | .error e => .error e
   | "--diagnostics" :: [] =>
     .error "option --diagnostics requires a format argument"
+  | "--big-operator-limits" :: style :: rest =>
+    match parseBigOperatorLimitStyle style with
+    | .ok s =>
+      parseArgs rest {
+        opts with cfg := { opts.cfg with bigOperatorLimits := s }
+      }
+    | .error e => .error e
+  | "--big-operator-limits" :: [] =>
+    .error "option --big-operator-limits requires a style argument"
   | arg :: rest =>
     if arg == "--theorems-only" then
       parseArgs rest { opts with cfg := { opts.cfg with theoremsOnly := true } }
@@ -103,6 +120,14 @@ partial def parseArgs (args : List String) (opts : CliOptions) : Except String C
       let mode := (arg.drop "--fallback=".length).copy
       match parseFallback mode with
       | .ok m => parseArgs rest { opts with cfg := { opts.cfg with fallback := m } }
+      | .error e => .error e
+    else if arg.startsWith "--big-operator-limits=" then
+      let style := (arg.drop "--big-operator-limits=".length).copy
+      match parseBigOperatorLimitStyle style with
+      | .ok s =>
+        parseArgs rest {
+          opts with cfg := { opts.cfg with bigOperatorLimits := s }
+        }
       | .error e => .error e
     else if arg.startsWith "--diagnostics=" then
       let fmt := (arg.drop "--diagnostics=".length).copy

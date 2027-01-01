@@ -44,6 +44,12 @@ structure Diagnostic where
   range : Option SourceRange := none
   deriving Repr, DecidableEq, Inhabited
 
+inductive BigOperatorLimitStyle where
+  | auto
+  | inline
+  | display
+  deriving Repr, DecidableEq, Inhabited
+
 /-- User-facing configuration shared by the CLI and the document builder. -/
 structure Config where
   groupNamespaces : Bool := false
@@ -53,6 +59,7 @@ structure Config where
   includeProofs : Bool := false
   standalone : Bool := false
   labels : Bool := true
+  bigOperatorLimits : BigOperatorLimitStyle := .auto
   deriving Repr, Inhabited
 
 end LeaVenTex
