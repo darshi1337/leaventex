@@ -56,12 +56,13 @@ See the [command-line reference](cli.md) for every option, and the [README](../R
 
 The input file must parse and elaborate successfully in Lean. If Lean reports errors, fix them and ensure that all required imports and dependencies are available before running LeaVenTex.
 
-For setup and troubleshooting, see the [Contributing Guide](../CONTRIBUTING.md) and [Support](../SUPPORT.md).
+For common errors and their fixes, see [Troubleshooting](troubleshooting.md). For setup and help, see the [Contributing Guide](../CONTRIBUTING.md) and [Support](../SUPPORT.md).
 
 ## 7. Where can I find more information?
 
 - [README](../README.md) – Project overview and usage.
 - [Command-line reference](cli.md) – Options, defaults and exit codes.
+- [Troubleshooting](troubleshooting.md) – Common errors and how to fix them.
 - [Contributing Guide](../CONTRIBUTING.md) – Setup and contribution instructions.
 - [CI Documentation](CI.md) – Build, test and documentation checks.
 - [Support](../SUPPORT.md) – Getting help.

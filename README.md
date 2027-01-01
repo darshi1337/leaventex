@@ -71,6 +71,7 @@ extra examples and friendly bug reports are all valuable.
 
 - **[docs/getting-started.md](docs/getting-started.md)** — a step-by-step first run, from install to a compiled PDF.
 - **[docs/cli.md](docs/cli.md)** — every command-line option, its default, and the exit codes.
+- **[docs/troubleshooting.md](docs/troubleshooting.md)** — common setup, Lean and LaTeX errors, and how to fix them.
 - **[docs/comparison.md](docs/comparison.md)** — how LeaVenTeX differs from related tools.
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** — how to set up the project, run the checks and
   send a change.

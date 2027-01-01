@@ -9,6 +9,8 @@ yet belong there. You will get an answer faster than by opening an issue.
 Read the relevant guide first:
 
 - [README](README.md) for the project overview and usage
+- [docs/troubleshooting.md](docs/troubleshooting.md) for common errors and how to
+  fix them
 - [CONTRIBUTING.md](CONTRIBUTING.md) for local checks and what CI runs
 - [docs/CI.md](docs/CI.md) for the workflows, secrets and required checks
 
