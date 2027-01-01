@@ -283,8 +283,8 @@ unsafe def runTests : IO UInt32 := do
       modify (fun (s : TestState) => { s with failures := s.failures + 1 })
       IO.eprintln "FAIL --diagnostics xml should be rejected"
     let diagUsageJson :=
-      LeaVenTex.Cli.diagnosticsFormatFromArgs ["--diagnostics", "json", "--unknown"] == .json &&
-      LeaVenTex.Cli.diagnosticsFormatFromArgs ["--diagnostics=text", "--unknown"] == .text
+      LeaVenTex.Cli.diagnosticsFormatFromArgs ["--diagnostics", "json", "--unknown"] == DiagnosticsFormat.json &&
+      LeaVenTex.Cli.diagnosticsFormatFromArgs ["--diagnostics=text", "--unknown"] == DiagnosticsFormat.text
     modify (fun (s : TestState) => { s with checks := s.checks + 1 })
     if !diagUsageJson then
       modify (fun (s : TestState) => { s with failures := s.failures + 1 })
