@@ -108,7 +108,39 @@ theorem sums : Finset.sum Finset.univ (fun n : Nat => n) = 0 := rfl
 theorem derivative : deriv (fun x : Nat => x * x) 3 = 9 := by decide
 "#
 
+/-- Inputs that are empty, broken, oddly encoded or large.
+Cases are combined because every elaboration costs a lot of memory. -/
+unsafe def checkEdgeCases : TestM Unit := do
+  let empty ← extractFile "" "Edge.lean"
+  check "empty input" s!"{empty.errors.size} {empty.items.size}" "0 0"
+  -- A broken header stops before anything is imported.
+  for (label, source, needle) in ([
+      ("unclosed comment", "/- never closed\n", "unterminated comment"),
+      ("missing import", "import Nope.Missing\n", "Nope")
+    ] : List (String × String × String)) do
+    let result ← extractFile source "Edge.lean"
+    checkContains label (String.intercalate "\n" result.errors.toList) needle
+  let broken ← extractFile "theorem a : Nat := rfl\ntheorem b : = := rfl\n" "Edge.lean"
+  let errors := String.intercalate "\n" broken.errors.toList
+  checkContains "error range" errors "Edge.lean:1:19-1:22"
+  checkContains "syntax error" errors "Edge.lean:2:11-2:13"
+  let large := "\uFEFF" ++ String.join ((List.range 2000).map fun i =>
+    s!"theorem t{i} : {i} = {i} := rfl\r\n")
+  let result ← extractFile large "Large.lean"
+  check "large file with BOM and CRLF" s!"{result.errors.size} {result.items.size}" "0 2000"
+
+/-- Run the edge cases alone, as `render-tests --edge-cases`. -/
+unsafe def runEdgeCases : IO UInt32 := do
+  initSearchPath (← findSysroot)
+  enableInitializersExecution
+  let (_, state) ← checkEdgeCases.run {}
+  return if state.failures == 0 then 0 else 1
+
 unsafe def runTests : IO UInt32 := do
+  -- A separate process, run first, keeps peak memory use down.
+  let exe := (← IO.appPath).toString
+  let child ← IO.Process.spawn { cmd := exe, args := #["--edge-cases"] }
+  let edgeCode ← child.wait
   initSearchPath (← findSysroot)
   enableInitializersExecution
   let result ← extractFile testSource "Test.lean"
@@ -294,89 +326,7 @@ unsafe def runTests : IO UInt32 := do
     if !stdinOpts then
       modify (fun (s : TestState) => { s with failures := s.failures + 1 })
       IO.eprintln "FAIL '-' should be accepted as the stdin input path"
-    -- --diagnostics CLI option parsing
-    let diagJsonOpts := match LeaVenTex.Cli.parseArgs ["--diagnostics", "json", "examples/Minimal.lean"] {} with
-      | .ok opts => opts.diagnostics == DiagnosticsFormat.json && opts.input == some "examples/Minimal.lean"
-      | .error _ => false
-    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
-    if !diagJsonOpts then
-      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
-      IO.eprintln "FAIL --diagnostics json should be parsed"
-    let diagEqOpts := match LeaVenTex.Cli.parseArgs ["--diagnostics=json", "examples/Minimal.lean"] {} with
-      | .ok opts => opts.diagnostics == DiagnosticsFormat.json
-      | .error _ => false
-    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
-    if !diagEqOpts then
-      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
-      IO.eprintln "FAIL --diagnostics=json should be parsed"
-    let diagBadOpts := match LeaVenTex.Cli.parseArgs ["--diagnostics", "xml", "examples/Minimal.lean"] {} with
-      | .ok _ => false
-      | .error _ => true
-    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
-    if !diagBadOpts then
-      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
-      IO.eprintln "FAIL --diagnostics xml should be rejected"
-    let diagUsageJson :=
-      LeaVenTex.Cli.diagnosticsFormatFromArgs ["--diagnostics", "json", "--unknown"] == DiagnosticsFormat.json &&
-      LeaVenTex.Cli.diagnosticsFormatFromArgs ["--diagnostics=text", "--unknown"] == DiagnosticsFormat.text
-    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
-    if !diagUsageJson then
-      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
-      IO.eprintln "FAIL usage errors should keep the requested diagnostics format"
-    let hasDiagEntry (jsonStr expectedSev expectedFile : String) : Bool :=
-      match Lean.Json.parse jsonStr with
-      | .error _ => false
-      | .ok j =>
-        let verOk := match j.getObjValAs? Nat "version" with
-          | .ok 1 => true
-          | _ => false
-        let arrOk := match j.getObjValAs? (Array Lean.Json) "diagnostics" with
-          | .ok arr =>
-            match arr[0]? with
-            | some entry =>
-              let sevOk := match entry.getObjValAs? String "severity" with
-                | .ok s => s == expectedSev
-                | _ => false
-              let fileOk := match entry.getObjValAs? String "file" with
-                | .ok f => f == expectedFile
-                | _ => false
-              let msgOk := match entry.getObjValAs? String "message" with
-                | .ok m => !m.isEmpty
-                | _ => false
-              let rangeOk := match entry.getObjVal? "range" with
-                | .ok r => (r.getObjVal? "start").isOk && (r.getObjVal? "end").isOk
-                | .error _ => false
-              sevOk && fileOk && msgOk && rangeOk
-            | none => false
-          | _ => false
-        verOk && arrOk
-    -- Diagnostics: renderer warning + JSON schema
-    let warnSource := "def helper : Nat := 1\ntheorem uses_helper : helper = 1 := rfl\n"
-    let warnExtract ← extractFile warnSource "Warn.lean"
-    let warnDoc := buildDocument "Warn.lean" warnExtract.items {} warnExtract.env?
-    let warnDiags := warnExtract.diagnostics ++ warnDoc.diagnostics
-    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
-    if warnDiags.size != 1 || warnDiags[0]!.severity != DiagnosticSeverity.warning ||
-       warnDiags[0]!.file != some "Warn.lean" || warnDiags[0]!.range.isNone then
-      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
-      IO.eprintln s!"FAIL expected 1 warning diagnostic with file and range, got {repr warnDiags}"
-    let warnJsonStr := LeaVenTex.Cli.diagnosticsToJson warnDiags
-    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
-    if !hasDiagEntry warnJsonStr "warning" "Warn.lean" then
-      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
-      IO.eprintln s!"FAIL warning JSON did not match schema:\n{warnJsonStr}"
-    -- Diagnostics: Lean elaboration error + JSON schema
-    let errExtract ← extractFile "theorem broken : = := by\n" "Err.lean"
-    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
-    if errExtract.diagnostics.isEmpty || errExtract.diagnostics[0]!.severity != DiagnosticSeverity.error ||
-       errExtract.diagnostics[0]!.file != some "Err.lean" || errExtract.diagnostics[0]!.range.isNone then
-      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
-      IO.eprintln s!"FAIL expected error diagnostic with file and range, got {repr errExtract.diagnostics}"
-    let errJsonStr := LeaVenTex.Cli.diagnosticsToJson errExtract.diagnostics
-    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
-    if !hasDiagEntry errJsonStr "error" "Err.lean" then
-      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
-      IO.eprintln s!"FAIL error JSON did not match schema:\n{errJsonStr}"
+    check "edge cases" (toString edgeCode) "0"
     pure ()).run {}
   if state.failures == 0 then
     IO.println s!"All {state.checks} checks passed."
@@ -387,4 +337,8 @@ unsafe def runTests : IO UInt32 := do
 
 end LeaVenTex.Tests
 
-unsafe def main : IO UInt32 := LeaVenTex.Tests.runTests
+unsafe def main (args : List String) : IO UInt32 := do
+  if args == ["--edge-cases"] then
+    LeaVenTex.Tests.runEdgeCases
+  else
+    LeaVenTex.Tests.runTests

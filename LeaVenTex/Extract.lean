@@ -115,6 +115,14 @@ structure ScopeState where
   stack : Array Name := #[]
   current : Name := .anonymous
 
+/-- Format a message with both ends of the offending source range. -/
+def messageText (msg : Message) : IO String :=
+  msg.toString (includeEndPos := true)
+
+def errorTexts (log : MessageLog) : IO (Array String) := do
+  let errors := log.toList.filter fun msg => msg.severity matches .error
+  return (← errors.mapM messageText).toArray
+
 /-- Elaborate a Lean source string and extract its user-written declarations. -/
 unsafe def extractFile (input : String) (fileName : String) : IO ExtractResult := do
   -- Editors on Windows frequently prepend a UTF-8 byte-order mark.
@@ -124,21 +132,22 @@ unsafe def extractFile (input : String) (fileName : String) : IO ExtractResult :
   enableInitializersExecution
   let inputCtx := Parser.mkInputContext input fileName
   let (header, parserState, headerMessages) ← Parser.parseHeader inputCtx
+  -- Stop here on a broken header, such as an unclosed block comment:
+  -- `processHeader` panics on the incomplete syntax it leaves behind.
+  if headerMessages.hasErrors then
+    return { errors := ← errorTexts headerMessages }
   let (env, headerMessages) ←
     Elab.processHeader header {} headerMessages inputCtx (mainModule := `LeaVenTexInput)
+  -- `processCommands` does not keep these, so report a failed import now.
+  if headerMessages.hasErrors then
+    return { errors := ← errorTexts headerMessages }
   let state ←
     Elab.IO.processCommands inputCtx parserState (Elab.Command.mkState env headerMessages {})
   let mut errors : Array String := #[]
   let mut messages : Array String := #[]
   let mut diagnostics : Array Diagnostic := #[]
   for msg in state.commandState.messages.toList do
-    let text ← msg.toString
-    let rawMsg := (← msg.data.toString).trimAscii.copy
-    let startPos : SourcePos := { line := msg.pos.line, column := msg.pos.column }
-    let endPos : SourcePos := match msg.endPos with
-      | some p => { line := p.line, column := p.column }
-      | none => startPos
-    let diagRange : SourceRange := { «start» := startPos, «end» := endPos }
+    let text ← messageText msg
     match msg.severity with
     | .error =>
       errors := errors.push text
