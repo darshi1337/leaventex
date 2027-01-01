@@ -869,50 +869,65 @@ partial def knownConst (ctx : Ctx) (whole : Expr) (name : Name) (args : Array Ex
       let s := lastArg args 1
       let f := lastArg args 0
       let op := if name == `Finset.sum then "\\sum" else "\\prod"
+      let st ← get
+      let limits := match st.cfg.bigOperatorLimits with
+        | .auto => ""
+        | .inline => "\\nolimits"
+        | .display => "\\limits"
       match f with
       | .lam n ty body _ =>
         let disp := binderDisplay ctx n ty
         let bodyR ← renderExpr (ctx.push n disp) body
         match s.getAppFn with
         | .const `Finset.univ _ =>
-          return some { tex := op ++ "_{" ++ disp ++ "}\\ " ++ bodyR.tex, prec := pApp }
+          return some { tex := op ++ limits ++ "_{" ++ disp ++ "}\\ " ++ bodyR.tex, prec := pApp }
         | .const `Finset.range _ =>
           let sargs := s.getAppArgs
           let nR ← renderExpr ctx (lastArg sargs 0)
-          return some { tex := op ++ "_{" ++ disp ++ "=0}^{" ++ nR.tex ++ "-1}\\ " ++ bodyR.tex, prec := pApp }
+          return some { tex := op ++ limits ++ "_{" ++ disp ++ "=0}^{" ++ nR.tex ++ "-1}\\ " ++ bodyR.tex, prec := pApp }
         | _ =>
           let sR ← renderExpr ctx s
-          return some { tex := op ++ "_{" ++ disp ++ " \\in " ++ sR.tex ++ "}\\ " ++ bodyR.tex, prec := pApp }
+          return some { tex := op ++ limits ++ "_{" ++ disp ++ " \\in " ++ sR.tex ++ "}\\ " ++ bodyR.tex, prec := pApp }
       | _ =>
         let fR ← renderExpr ctx f
         let sR ← renderExpr ctx s
-        return some { tex := op ++ "_{" ++ sR.tex ++ "}\\ " ++ fR.tex, prec := pApp }
+        return some { tex := op ++ limits ++ "_{" ++ sR.tex ++ "}\\ " ++ fR.tex, prec := pApp }
     else return none
   | `tsum =>
     if hasArgs args 1 then
       let f := lastArg args 0
+      let st ← get
+      let limits := match st.cfg.bigOperatorLimits with
+        | .auto => ""
+        | .inline => "\\nolimits"
+        | .display => "\\limits"
       match f with
       | .lam n ty body _ =>
         let disp := binderDisplay ctx n ty
         let bodyR ← renderExpr (ctx.push n disp) body
-        return some { tex := "\\sum'_{" ++ disp ++ "}\\ " ++ bodyR.tex, prec := pApp }
+        return some { tex := "\\sum'" ++ limits ++ "_{" ++ disp ++ "}\\ " ++ bodyR.tex, prec := pApp }
       | _ =>
         let fR ← renderExpr ctx f
-        return some { tex := "\\sum'\\ " ++ fR.tex, prec := pApp }
+        return some { tex := "\\sum'" ++ limits ++ "\\ " ++ fR.tex, prec := pApp }
     else return none
   | `HasSum =>
     if hasArgs args 2 then
       let f := lastArg args 1
       let a ← renderExpr ctx (lastArg args 0)
+      let st ← get
+      let limits := match st.cfg.bigOperatorLimits with
+        | .auto => ""
+        | .inline => "\\nolimits"
+        | .display => "\\limits"
       let sumTex ←
         match f with
         | .lam n ty body _ =>
           let disp := binderDisplay ctx n ty
           let bodyR ← renderExpr (ctx.push n disp) body
-          pure ("\\sum'_{" ++ disp ++ "}\\ " ++ bodyR.tex)
+          pure ("\\sum'" ++ limits ++ "_{" ++ disp ++ "}\\ " ++ bodyR.tex)
         | _ =>
           let fR ← renderExpr ctx f
-          pure ("\\sum'\\ " ++ fR.tex)
+          pure ("\\sum'" ++ limits ++ "\\ " ++ fR.tex)
       return some { tex := sumTex ++ " = " ++ a.tex, prec := pRel }
     else return none
   | `HasDerivAt =>

@@ -28,4 +28,12 @@ theorem prod_range (n : Nat) :
 theorem infinite_sum :
     tsum (fun k : Nat => k) = 0 := rfl
 
+theorem sum_multiple_binders :
+    Finset.sum (Finset.range 0) (fun _ : Nat =>
+      Finset.sum (Finset.range 0) (fun _ : Nat => 0)) = 0 := rfl
+
+theorem prod_multiple_binders :
+    Finset.prod (Finset.range 0) (fun _ : Nat =>
+      Finset.prod (Finset.range 0) (fun _ : Nat => 1)) = 1 := rfl
+
 end LeaVenTexExamples
