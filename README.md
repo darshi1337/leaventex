@@ -70,6 +70,7 @@ You do not need to be a Lean expert to help. Documentation fixes, clearer wordin
 extra examples and friendly bug reports are all valuable.
 
 - **[docs/getting-started.md](docs/getting-started.md)** — a step-by-step first run, from install to a compiled PDF.
+- **[docs/cli.md](docs/cli.md)** — every command-line option, its default, and the exit codes.
 - **[docs/comparison.md](docs/comparison.md)** — how LeaVenTeX differs from related tools.
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** — how to set up the project, run the checks and
   send a change.
