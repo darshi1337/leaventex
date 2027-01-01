@@ -56,6 +56,16 @@ matching, what you see in the PDF is what Lean actually checked — not a guess.
 - Teachers who would like checked theorems to appear as clean mathematics.
 - Anyone exploring how formalisation and typesetting can meet.
 
+## Matrix delimiters
+
+Matrix literals render as `pmatrix` by default. Choose another environment with
+`--matrix-env`, which accepts `pmatrix`, `bmatrix`, `Bmatrix`, `vmatrix`,
+`Vmatrix` or `matrix`:
+
+```bash
+lake exe leaventex examples/Matrices.lean --matrix-env bmatrix --stdout
+```
+
 ## Project status
 
 The first milestone is complete: a real Lean file with mathematical declarations

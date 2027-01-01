@@ -331,6 +331,21 @@ partial def collectListElements (e : Expr) : Option (List Expr) :=
     else none
   | _ => none
 
+/-- The elements of a `![a, b]` vector literal, or `none` for anything else. -/
+partial def collectVecElements (e : Expr) : Option (List Expr) :=
+  match e.getAppFn with
+  | .const `Matrix.vecEmpty _ => some []
+  | .const `Matrix.vecCons _ =>
+    let args := e.getAppArgs
+    if args.size >= 2 then
+      (collectVecElements (lastArg args 0)).map (lastArg args 1 :: ·)
+    else none
+  | _ => none
+
+def collectMatrixRows (e : Expr) : Option (List (List Expr)) := do
+  let rows ← (← collectVecElements e).mapM collectVecElements
+  if rows.isEmpty || rows.any List.isEmpty then none else some rows
+
 /-! ## Rendering expressions -/
 
 structure QGroup where
@@ -452,6 +467,15 @@ partial def renderConstApp (ctx : Ctx) (whole : Expr) (name : Name) (args : Arra
   | some r => return r
   | none => renderUnknownConst ctx name args
 
+partial def renderMatrix (ctx : Ctx) (rows : List (List Expr)) : RM Rendered := do
+  let lines ← rows.mapM fun row => do
+    let cells ← row.mapM (renderExpr ctx)
+    return String.intercalate " & " (cells.map (·.tex))
+  let env := (← get).cfg.matrixEnv.name
+  return {
+    tex := "\\begin{" ++ env ++ "} " ++ String.intercalate " \\\\ " lines ++ " \\end{" ++ env ++ "}"
+    prec := pAtom }
+
 partial def knownConst (ctx : Ctx) (whole : Expr) (name : Name) (args : Array Expr) : RM (Option Rendered) := do
   match name with
   -- Types with dedicated notation ------------------------------------------------
@@ -516,6 +540,18 @@ partial def knownConst (ctx : Ctx) (whole : Expr) (name : Name) (args : Array Ex
       | _ =>
         let pR ← renderExpr ctx p
         return some { tex := "\\{\\, x : " ++ α.tex ++ " \\mid " ++ pR.tex ++ "\\,\\}", prec := pAtom }
+    else return none
+  -- `!![a, b; c, d]` is `Matrix.of ![![a, b], ![c, d]]`
+  | `Matrix.of =>
+    match collectMatrixRows (lastArg args 0) with
+    | some rows => return some (← renderMatrix ctx rows)
+    | none => return none
+  -- In Mathlib `Matrix.of` is an equivalence, applied through `DFunLike.coe`.
+  | `DFunLike.coe =>
+    if args.size >= 2 && (lastArg args 1).getAppFn.isConstOf `Matrix.of then
+      match collectMatrixRows (lastArg args 0) with
+      | some rows => return some (← renderMatrix ctx rows)
+      | none => return none
     else return none
   | `Matrix =>
     if args.size >= 3 then

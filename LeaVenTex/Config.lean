@@ -10,39 +10,23 @@ inductive FallbackMode where
   | error
   deriving Repr, DecidableEq, Inhabited
 
-/-- Output format for warnings and errors emitted by the CLI. -/
-inductive DiagnosticsFormat where
-  /-- Human-readable text on stderr (the default). -/
-  | text
-  /-- Machine-readable JSON on stderr. -/
-  | json
+/-- The amsmath environment used for matrix literals. -/
+inductive MatrixEnv where
+  | matrix
+  | pmatrix
+  | bmatrix
+  | Bmatrix
+  | vmatrix
+  | Vmatrix
   deriving Repr, DecidableEq, Inhabited
 
-/-- 1-based line and 0-based column position in a source file, matching Lean's `Position`. -/
-structure SourcePos where
-  line : Nat
-  column : Nat
-  deriving Repr, DecidableEq, Inhabited
-
-/-- Half-open source range `[start, end)`. -/
-structure SourceRange where
-  «start» : SourcePos
-  «end» : SourcePos
-  deriving Repr, DecidableEq, Inhabited
-
-/-- Severity level of a structured diagnostic. -/
-inductive DiagnosticSeverity where
-  | warning
-  | error
-  deriving Repr, DecidableEq, Inhabited
-
-/-- A structured warning or error with optional file and source range. -/
-structure Diagnostic where
-  severity : DiagnosticSeverity
-  message : String
-  file : Option String := none
-  range : Option SourceRange := none
-  deriving Repr, DecidableEq, Inhabited
+def MatrixEnv.name : MatrixEnv → String
+  | .matrix => "matrix"
+  | .pmatrix => "pmatrix"
+  | .bmatrix => "bmatrix"
+  | .Bmatrix => "Bmatrix"
+  | .vmatrix => "vmatrix"
+  | .Vmatrix => "Vmatrix"
 
 /-- User-facing configuration shared by the CLI and the document builder. -/
 structure Config where
@@ -53,6 +37,7 @@ structure Config where
   includeProofs : Bool := false
   standalone : Bool := false
   labels : Bool := true
+  matrixEnv : MatrixEnv := .pmatrix
   deriving Repr, Inhabited
 
 end LeaVenTex

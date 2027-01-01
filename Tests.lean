@@ -278,8 +278,24 @@ unsafe def runTests : IO UInt32 := do
     checkExample "examples/Matrices.lean" [
       ("matrix_mul_type", r#"\forall\ a : \mathrm{Mat}_{2 \times 3}(\mathbb{R}),\ b : \mathrm{Mat}_{3 \times 4}(\mathbb{R}),\ a \cdot b = a \cdot b"#),
       ("matrix_transpose", r#"\forall\ a : \mathrm{Mat}_{2 \times 3}(\mathbb{R}),\ a^{\mathsf{T}} = a^{\mathsf{T}}"#),
-      ("matrix_det", r#"\forall\ a : \mathrm{Mat}_{2 \times 2}(\mathbb{R}),\ \det(a) = 0"#)
+      ("matrix_det", r#"\forall\ a : \mathrm{Mat}_{2 \times 2}(\mathbb{R}),\ \det(a) = 0"#),
+      ("matrix_literal", r#"\begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix} = \operatorname{Unit.unit}"#)
     ]
+    -- Every supported matrix environment is selectable from the command line.
+    let matrixSource ← IO.FS.readFile "examples/Matrices.lean"
+    let matrixResult ← extractFile matrixSource "examples/Matrices.lean"
+    let literal ← findItem matrixResult "matrix_literal"
+    for env in (["matrix", "pmatrix", "bmatrix", "Bmatrix", "vmatrix", "Vmatrix"] : List String) do
+      match LeaVenTex.Cli.parseArgs ["--matrix-env", env] {} with
+      | .ok opts =>
+        let (r, _, _) := renderWithConfig opts.cfg (some literal.name) literal.type matrixResult.env?
+        check s!"matrix env {env}" r.tex
+          ("\\begin{" ++ env ++ "} 1 & 2 \\\\ 3 & 4 \\end{" ++ env ++ "} = \\operatorname{Unit.unit}")
+      | .error e => check s!"matrix env {env}" e ""
+    let badEnv := match LeaVenTex.Cli.parseArgs ["--matrix-env=smallmatrix"] {} with
+      | .ok _ => "accepted"
+      | .error _ => "rejected"
+    check "unsupported matrix environment" badEnv "rejected"
     let checkOpts := match LeaVenTex.Cli.parseArgs ["--check", "examples/Minimal.lean"] {} with
       | .ok opts => opts.check && opts.input == some "examples/Minimal.lean"
       | .error _ => false

@@ -36,7 +36,7 @@ def helpText : String :=
     "      --no-labels         Do not emit \\label for declarations",
     "      --group-namespaces  Group declarations under namespace headings",
     "      --fallback <mode>   Unknown-constant policy: name (default), placeholder, error",
-    "      --diagnostics <fmt> Diagnostics format: text (default), json",
+    "      --matrix-env <env>  Matrix literals: pmatrix (default), bmatrix, Bmatrix, vmatrix, Vmatrix, matrix",
     "  -V, --version           Print the version and exit",
     "  -h, --help              Show this help",
     "",
@@ -55,11 +55,15 @@ def parseFallback (s : String) : Except String FallbackMode :=
   | "error" => .ok .error
   | _ => .error s!"unknown fallback mode '{s}' (expected name, placeholder or error)"
 
-def parseDiagnostics (s : String) : Except String DiagnosticsFormat :=
+def parseMatrixEnv (s : String) : Except String MatrixEnv :=
   match s with
-  | "text" => .ok .text
-  | "json" => .ok .json
-  | _ => .error s!"unknown diagnostics format '{s}' (expected text or json)"
+  | "matrix" => .ok .matrix
+  | "pmatrix" => .ok .pmatrix
+  | "bmatrix" => .ok .bmatrix
+  | "Bmatrix" => .ok .Bmatrix
+  | "vmatrix" => .ok .vmatrix
+  | "Vmatrix" => .ok .Vmatrix
+  | _ => .error s!"unknown matrix environment '{s}' (expected matrix, pmatrix, bmatrix, Bmatrix, vmatrix or Vmatrix)"
 
 partial def parseArgs (args : List String) (opts : CliOptions) : Except String CliOptions :=
   match args with
@@ -76,12 +80,12 @@ partial def parseArgs (args : List String) (opts : CliOptions) : Except String C
     | .error e => .error e
   | "--fallback" :: [] =>
     .error "option --fallback requires a mode argument"
-  | "--diagnostics" :: fmt :: rest =>
-    match parseDiagnostics fmt with
-    | .ok d => parseArgs rest { opts with diagnostics := d }
+  | "--matrix-env" :: env :: rest =>
+    match parseMatrixEnv env with
+    | .ok m => parseArgs rest { opts with cfg := { opts.cfg with matrixEnv := m } }
     | .error e => .error e
-  | "--diagnostics" :: [] =>
-    .error "option --diagnostics requires a format argument"
+  | "--matrix-env" :: [] =>
+    .error "option --matrix-env requires an environment argument"
   | arg :: rest =>
     if arg == "--theorems-only" then
       parseArgs rest { opts with cfg := { opts.cfg with theoremsOnly := true } }
@@ -104,10 +108,9 @@ partial def parseArgs (args : List String) (opts : CliOptions) : Except String C
       match parseFallback mode with
       | .ok m => parseArgs rest { opts with cfg := { opts.cfg with fallback := m } }
       | .error e => .error e
-    else if arg.startsWith "--diagnostics=" then
-      let fmt := (arg.drop "--diagnostics=".length).copy
-      match parseDiagnostics fmt with
-      | .ok d => parseArgs rest { opts with diagnostics := d }
+    else if arg.startsWith "--matrix-env=" then
+      match parseMatrixEnv (arg.drop "--matrix-env=".length).copy with
+      | .ok m => parseArgs rest { opts with cfg := { opts.cfg with matrixEnv := m } }
       | .error e => .error e
     else if arg.startsWith "-" && arg != "-" then
       .error s!"unknown option '{arg}'"

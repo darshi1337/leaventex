@@ -269,3 +269,18 @@ Namespace names are escaped for LaTeX text.
 To add a renderer, add a case to `knownConst` in `LeaVenTex/Render.lean` and an
 exact-string test to `Tests.lean`. See [architecture.md](architecture.md) for the
 module map.
+## Matrix literals
+
+Matrix literals (`!![a, b; c, d]`) render as an amsmath matrix environment.
+Choose it with `--matrix-env` (or `Config.matrixEnv` in the library):
+
+| Value | Delimiters |
+| --- | --- |
+| `pmatrix` (default) | ( ) |
+| `bmatrix` | [ ] |
+| `Bmatrix` | { } |
+| `vmatrix` | single vertical bars |
+| `Vmatrix` | double vertical bars |
+| `matrix` | none |
+
+The `Matrix m n α` type is unaffected. Empty literals use the fallback rendering.
