@@ -11,6 +11,9 @@ namespace LeaVenTexExamples
 theorem integral_square (a b : Real) :
     intervalIntegral.integral a b (fun x : Real => x * x) = a * a := rfl
 
+theorem integral_zero (a : Real) :
+    intervalIntegral.integral a a (fun x : Real => x * x) = a * a := rfl
+
 theorem bochner_integral_square (m : Real) :
     MeasureTheory.integral m (fun x : Real => x * x) = m * m := rfl
 
