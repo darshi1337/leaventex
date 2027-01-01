@@ -33,6 +33,7 @@ def helpText : String :=
     "      --include-proofs    Include original Lean proofs and a source appendix",
     "      --standalone        Emit a complete document with preamble and \\begin{document}",
     "      --no-labels         Do not emit \\label for declarations",
+    "      --group-namespaces  Group declarations under namespace headings",
     "      --fallback <mode>   Unknown-constant policy: name (default), placeholder, error",
     "  -V, --version           Print the version and exit",
     "  -h, --help              Show this help",
@@ -78,6 +79,8 @@ partial def parseArgs (args : List String) (opts : CliOptions) : Except String C
       parseArgs rest { opts with cfg := { opts.cfg with standalone := true } }
     else if arg == "--no-labels" then
       parseArgs rest { opts with cfg := { opts.cfg with labels := false } }
+    else if arg == "--group-namespaces" then
+      parseArgs rest { opts with cfg := { opts.cfg with groupNamespaces := true } }
     else if arg == "--stdout" then
       parseArgs rest { opts with stdout := true }
     else if arg == "--check" then

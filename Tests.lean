@@ -158,6 +158,43 @@ unsafe def runTests : IO UInt32 := do
     checkContains "fragment theorem" fragment.latex "\\begin{leaventexthm}"
     checkContains "fragment label" fragment.latex "\\label{leaventex:thm:precedence}"
     checkEnvironmentBalance "fragment" fragment.latex
+      -- Namespace grouping
+    let namespaceItems : Array Item := #[
+      { name := `Alpha.first, kind := .theorem, type := .sort .zero, source := "" },
+      { name := `Beta.second, kind := .theorem, type := .sort .zero, source := "" },
+      { name := `Alpha.third, kind := .theorem, type := .sort .zero, source := "" },
+      { name := `Outer.Inner.fourth, kind := .theorem, type := .sort .zero, source := "" }
+    ]
+    let ungrouped := buildDocument "Namespaces.lean" namespaceItems {} none
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if ungrouped.latex.contains "\\section*{Alpha}" then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln "FAIL namespace headings should be disabled by default"
+
+    let grouped := buildDocument "Namespaces.lean" namespaceItems
+      { groupNamespaces := true } none
+    checkContains "Alpha namespace heading" grouped.latex "\\section*{Alpha}"
+    checkContains "Beta namespace heading" grouped.latex "\\section*{Beta}"
+    checkContains "nested namespace heading" grouped.latex "\\section*{Outer.Inner}"
+    check "reopened namespace grouped once"
+      (toString (countOccurrences grouped.latex "\\section*{Alpha}"))
+      "1"
+    let afterFirst := ((grouped.latex.splitOn "\\operatorname{Alpha.first}").drop 1).headD ""
+    check "source order preserved within reopened namespace"
+      (if afterFirst.contains "\\operatorname{Alpha.third}" then "true" else "false")
+      "true"
+    check "namespace declarations preserved"
+      (toString (countOccurrences grouped.latex "\\begin{leaventexthm}"))
+      "4"
+
+    let namespaceOpts := match LeaVenTex.Cli.parseArgs
+      ["--group-namespaces", "Namespaces.lean"] {} with
+      | .ok opts => opts.cfg.groupNamespaces && opts.input == some "Namespaces.lean"
+      | .error _ => false
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if !namespaceOpts then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln "FAIL --group-namespaces should be parsed correctly"
     let noLabels := buildDocument "Test.lean" result.items { labels := false } result.env?
     modify (fun (s : TestState) => { s with checks := s.checks + 1 })
     if noLabels.latex.contains "\\label{" then

@@ -30,7 +30,7 @@ The preamble and environment definitions are printed before this block.
 | Name | Module | What it does |
 | --- | --- | --- |
 | `Item` | `Extract.lean` | One declaration: `name`, `kind`, elaborated `type`, original `source`, and optional `proofSource?`. |
-| `Config` | `Config.lean` | Renderer and document options: `fallback`, `theoremsOnly`, `includeDefinitions`, `includeProofs`, `standalone`, `labels`. |
+| `Config` | `Config.lean` | Renderer and document options: `fallback`, `theoremsOnly`, `includeDefinitions`, `includeProofs`, `standalone`, `labels`, `groupNamespaces`. |
 | `renderWithConfig` | `Render.lean` | Renders a single `Expr` and returns `Rendered × Array Warning × Array String`. |
 | `buildDocument` | `Document.lean` | Selects items, renders each type and returns a `BuiltDocument { latex, warnings, errors }`. |
 | `extractFile` | `Extract.lean` | Elaborates a Lean source string and returns the declarations it contains. |
@@ -70,7 +70,7 @@ Lean search path and initializers to be set up, as `Cli.lean` does with
 All options live in `Config` and can be set with structure update syntax:
 
 ```lean
-let cfg : Config := { standalone := true, labels := false }
+let cfg : Config := { standalone := true, labels := false, groupNamespaces := true }
 let doc := buildDocument "my-file" result.items cfg result.env?
 ```
 
