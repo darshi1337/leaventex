@@ -108,6 +108,82 @@ theorem sums : Finset.sum Finset.univ (fun n : Nat => n) = 0 := rfl
 theorem derivative : deriv (fun x : Nat => x * x) 3 = 9 := by decide
 "#
 
+/-- `let` and `match` in declared types, paired with their exact LaTeX. -/
+def letMatchCases : List (String × String × String) := [
+  ("let_basic", "let n : Nat := 2; n + n = 4",
+    r#"\mathrm{let}\ n : \mathbb{N} := 2\ \mathrm{in}\ n + n = 4"#),
+  ("let_have", "have n := 1; n = 1",
+    r#"\mathrm{let}\ n : \mathbb{N} := 1\ \mathrm{in}\ n = 1"#),
+  ("let_anonymous", "let _ : Nat := 1; True",
+    r#"\mathrm{let}\ n : \mathbb{N} := 1\ \mathrm{in}\ \top"#),
+  ("let_under_forall", "∀ a : Nat, let b := a; b = a",
+    r#"\forall\ a : \mathbb{N},\ \mathrm{let}\ b : \mathbb{N} := a\ \mathrm{in}\ b = a"#),
+  ("let_nested", "let a := 1; let b := a; b = a",
+    r#"\mathrm{let}\ a : \mathbb{N} := 1\ \mathrm{in}\ \mathrm{let}\ b : \mathbb{N} := a\ \mathrm{in}\ b = a"#),
+  ("let_left_operand", "(let n := 1; n = 1) ∧ True",
+    r#"(\mathrm{let}\ n : \mathbb{N} := 1\ \mathrm{in}\ n = 1) \land \top"#),
+  ("let_right_operand", "True ∧ let n := 1; n = 1",
+    r#"\top \land (\mathrm{let}\ n : \mathbb{N} := 1\ \mathrm{in}\ n = 1)"#),
+  ("let_applied", "(let f := fun x : Nat => x; f) 3 = 3",
+    r#"(\mathrm{let}\ f : \mathbb{N} \to \mathbb{N} := \lambda x : \mathbb{N},\ x\ \mathrm{in}\ f)(3) = 3"#),
+  ("let_in_sum", "Finset.sum Finset.univ (fun k : Nat => let j := k; j) = 0",
+    r#"\sum_{k}\ (\mathrm{let}\ j : \mathbb{N} := k\ \mathrm{in}\ j) = 0"#),
+  ("match_basic", "∀ n : Nat, match n with | 0 => True | k + 1 => k < n",
+    r#"\forall\ n : \mathbb{N},\ \mathrm{match}\ n\ \mathrm{with}\ \begin{cases} 0 & \Rightarrow \top \\ \mathrm{succ}(k) & \Rightarrow k < n \end{cases}"#),
+  ("match_two", "∀ a b : Nat, match a, b with | 0, _ => True | m@(k + 1), j => m = k + j",
+    r#"\forall\ a\ b : \mathbb{N},\ \mathrm{match}\ a, b\ \mathrm{with}\ \begin{cases} 0, \_ & \Rightarrow \top \\ m@\mathrm{succ}(k), j & \Rightarrow m = k + j \end{cases}"#),
+  ("match_pair", "∀ (T : Type) (x : T) (p : T × Nat), let (a, k) := p; a = x ∧ k = 0",
+    r#"\forall\ T : \mathrm{Type},\ x : T,\ p : T \times \mathbb{N},\ \mathrm{match}\ p\ \mathrm{with}\ \begin{cases} (a, k) & \Rightarrow a = x \land k = 0 \end{cases}"#),
+  ("match_nested", "∀ o : Option Nat, match o with | none => True | some n => match n with | 0 => False | _ => True",
+    r#"\forall\ o : \mathrm{Option}\ \mathbb{N},\ \mathrm{match}\ o\ \mathrm{with}\ \begin{cases} \mathrm{none} & \Rightarrow \top \\ \mathrm{some}(n) & \Rightarrow \mathrm{match}\ n\ \mathrm{with}\ \begin{cases} 0 & \Rightarrow \bot \\ \_ & \Rightarrow \top \end{cases} \end{cases}"#),
+  ("match_let_discriminant", "∀ n : Nat, match (let j := n; j), n with | 0, 0 => True | _, _ => False",
+    r#"\forall\ n : \mathbb{N},\ \mathrm{match}\ (\mathrm{let}\ j : \mathbb{N} := n\ \mathrm{in}\ j), n\ \mathrm{with}\ \begin{cases} 0, 0 & \Rightarrow \top \\ \_, \_ & \Rightarrow \bot \end{cases}"#),
+  ("match_operand", "∀ n : Nat, (match n with | 0 => 1 | k + 1 => k) + 1 = n",
+    r#"\forall\ n : \mathbb{N},\ (\mathrm{match}\ n\ \mathrm{with}\ \begin{cases} 0 & \Rightarrow 1 \\ \mathrm{succ}(k) & \Rightarrow k \end{cases}) + 1 = n"#),
+  ("match_left_operand", "∀ p : Nat × Nat, (let (a, b) := p; a = b) ∧ True",
+    r#"\forall\ p : \mathbb{N} \times \mathbb{N},\ (\mathrm{match}\ p\ \mathrm{with}\ \begin{cases} (a, b) & \Rightarrow a = b \end{cases}) \land \top"#),
+  ("match_right_operand", "∀ p : Nat × Nat, True ∧ let (a, b) := p; a = b",
+    r#"\forall\ p : \mathbb{N} \times \mathbb{N},\ \top \land (\mathrm{match}\ p\ \mathrm{with}\ \begin{cases} (a, b) & \Rightarrow a = b \end{cases})"#),
+  ("match_let_value", "∀ p : Nat × Nat, let n := (let (a, _) := p; a); n = 0",
+    r#"\forall\ p : \mathbb{N} \times \mathbb{N},\ \mathrm{let}\ n : \mathbb{N} := (\mathrm{match}\ p\ \mathrm{with}\ \begin{cases} (a, \_) & \Rightarrow a \end{cases})\ \mathrm{in}\ n = 0"#),
+  ("match_binder_type", "∀ p : Type × Nat, ∃ x : (let (T, _) := p; T), x = x",
+    r#"\forall\ p : \mathrm{Type} \times \mathbb{N},\ \exists\ x : (\mathrm{match}\ p\ \mathrm{with}\ \begin{cases} (T, \_) & \Rightarrow T \end{cases}),\ x = x"#),
+  ("match_in_sum", "Finset.sum Finset.univ (fun n : Nat => match n with | 0 => 1 | k + 1 => k) = 0",
+    r#"\sum_{n}\ (\mathrm{match}\ n\ \mathrm{with}\ \begin{cases} 0 & \Rightarrow 1 \\ \mathrm{succ}(k) & \Rightarrow k \end{cases}) = 0"#),
+  ("match_base", "∀ n : Nat, (match n with | 0 => 1 | k + 1 => k) ^ 2 = n",
+    r#"\forall\ n : \mathbb{N},\ (\mathrm{match}\ n\ \mathrm{with}\ \begin{cases} 0 & \Rightarrow 1 \\ \mathrm{succ}(k) & \Rightarrow k \end{cases})^{2} = n"#),
+  ("match_applied", "∀ n : Nat, (match n with | 0 => fun x => x | k + 1 => fun x : Nat => x + k) 3 = 3",
+    r#"\forall\ n : \mathbb{N},\ (\mathrm{match}\ n\ \mathrm{with}\ \begin{cases} 0 & \Rightarrow \lambda x : \mathbb{N},\ x \\ \mathrm{succ}(k) & \Rightarrow \lambda x : \mathbb{N},\ x + k \end{cases})(3) = 3"#)
+]
+
+unsafe def checkLetMatch : TestM Unit := do
+  let stubs := "def Finset (T : Type) : Type := T → Prop
+def Finset.univ {T : Type} : Finset T := fun _ => True
+def Finset.sum {T : Type} (_ : Finset T) (_ : T → Nat) : Nat := 0
+"
+  let axioms := letMatchCases.map fun (name, type, _) => s!"axiom {name} : {type}\n"
+  -- `match h : o with` cannot be shown faithfully, so it must keep the warning fallback.
+  let named := "axiom match_named : ∀ o : Option Nat, match _h : o with | none => True | some _ => False\n"
+  let result ← extractFile (stubs ++ String.join axioms ++ named) "LetMatch.lean"
+  check "let/match source elaborates" (String.intercalate "\n" result.errors.toList) ""
+  for (name, _, expected) in letMatchCases do
+    let item ← findItem result name
+    let (rendered, warnings, _) := renderWithConfig {} (some item.name) item.type result.env?
+    check name rendered.tex expected
+    check s!"{name} warnings" (toString warnings.size) "0"
+  let item ← findItem result "match_named"
+  let (_, warnings, errors) := renderWithConfig {} none item.type result.env?
+  check "named match warns" (toString (warnings.map (·.message)))
+    "#[unsupported constant 'match_named.match_1']"
+  check "named match is not an error" (toString errors.size) "0"
+  let (_, _, strictErrors) := renderWithConfig { fallback := .error } none item.type result.env?
+  check "named match fails under fallback := .error" (toString strictErrors.size) "1"
+  -- Without an environment there is no matcher information.
+  let item ← findItem result "match_basic"
+  let (_, warnings, _) := renderWithConfig {} none item.type none
+  check "match without environment warns" (toString (warnings.map (·.message)))
+    "#[unsupported constant 'match_basic.match_1']"
+
 unsafe def runTests : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
@@ -140,6 +216,7 @@ unsafe def runTests : IO UInt32 := do
     checkContains "powerset" (← renderIn result "sets") "\\mathcal{P}(\\mathbb{N})"
     checkContains "finset sum" (← renderIn result "sums") "\\sum_{n}\\ n = 0"
     checkContains "derivative" (← renderIn result "derivative") "\\mathrm{deriv}("
+    checkLetMatch
     -- Unknown constants: warn under `name`, fail under `error`.
     let unknown : Expr := mkApp (mkConst `NoSuchConstant) (mkNatLit 1)
     let (_, warnings, errors) := renderWithConfig {} none unknown

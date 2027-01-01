@@ -38,6 +38,8 @@ structure Rendered where
 
 /-- Higher numbers bind more tightly. -/
 def pLambda : Nat := 3
+/-- `cases` has no closing delimiter, so text after a `match` reads as part of a row. -/
+def pMatch : Nat := 2
 def pQuant : Nat := 5
 def pIff : Nat := 10
 def pImpl : Nat := 20
@@ -74,6 +76,12 @@ def mkBin (op : String) (prec : Nat) (assoc : Assoc) (a b : Rendered) : Rendered
 
 def appArg (r : Rendered) : String :=
   if r.prec < pApp then "(" ++ r.tex ++ ")" else r.tex
+
+/-- A position followed by its own delimiter, such as `in` or a comma. Only a `match` needs parentheses. -/
+def delimited (r : Rendered) : String := childTex r pLambda (sameNeedsParens := false)
+
+/-- Body of a big operator: an open-ended `let` or `\lambda` would swallow what follows the sum. -/
+def bigOpBody (r : Rendered) : String := childTex r pQuant (sameNeedsParens := false)
 
 /-! ## Text and name escaping -/
 
@@ -276,10 +284,59 @@ def freshDisplay (ctx : Ctx) (base : String) : String :=
   else
     base
 
+/-- The name the user wrote for a binder, if it has a usable one. -/
+def userBinderName? (n : Name) : Option String :=
+  -- The last component of a macro-scoped name such as `_` is a number.
+  if n.hasMacroScopes then none else (lastComponent? n).filter validBinderName
+
 def binderDisplay (ctx : Ctx) (n : Name) (ty : Expr) : String :=
-  match lastComponent? n with
-  | some s => if validBinderName s then freshDisplay ctx s else freshDisplay ctx (fallbackBinderBase ty)
-  | none => freshDisplay ctx (fallbackBinderBase ty)
+  freshDisplay ctx ((userBinderName? n).getD (fallbackBinderBase ty))
+
+/-! ## Match expressions -/
+
+structure MatchAlt where
+  /-- Names and types of the alternative's binders, outermost first. -/
+  binders : Array (Name × Expr) := #[]
+  patterns : Array Expr
+  body : Expr
+
+structure MatchParts where
+  discrs : Array Expr
+  alts : Array MatchAlt
+  /-- Arguments applied to the result of the match. -/
+  extra : Array Expr
+
+/-- Pair an alternative with its patterns. The matcher gives alternative `fun xs => body` the type
+`∀ xs, motive patterns`, so both sides are opened together and share the same bound variables. -/
+partial def matchAlt? (motive : FVarId) (type alt : Expr)
+    (binders : Array (Name × Expr) := #[]) : Option MatchAlt :=
+  match type.consumeMData, alt.consumeMData with
+  | .forallE _ _ type _, .lam n ty body _ => matchAlt? motive type body (binders.push (n, ty))
+  | type, body =>
+    if type.getAppFn == .fvar motive then
+      some { binders, patterns := type.getAppArgs, body }
+    else none
+
+/-- Recover the source form of a `match`, which elaborates to an application of a generated matcher
+`f.match_1 params motive discrs alts`. Returns `none` for any shape that cannot be shown faithfully,
+including `match h : x with`, whose `h` has no place in the output. -/
+def matchParts? (env : Environment) (name : Name) (args : Array Expr) : Option MatchParts := do
+  let info ← Meta.Match.Extension.getMatcherInfo? env name
+  let ci ← env.find? name
+  guard (args.size >= info.arity && info.numAlts > 0)
+  guard (info.discrInfos.all (·.hName?.isNone))
+  let motive : FVarId := ⟨`motive⟩
+  let mut type := ci.type
+  let mut alts := #[]
+  for i in [0:info.arity] do
+    let .forallE _ dom body _ := type | none
+    if i >= info.getFirstAltPos then
+      alts := alts.push (← matchAlt? motive dom args[i]!)
+    type := body.instantiate1 (if i == info.getMotivePos then .fvar motive else args[i]!)
+  return {
+    discrs := args.extract info.getFirstDiscrPos info.getFirstAltPos
+    alts
+    extra := args.extract info.arity args.size }
 
 /-! ## Generic helpers -/
 
@@ -349,8 +406,7 @@ def finishQuant (groups : Array QGroup) (body : Rendered) : Rendered :=
       | .implicit => "\\{" ++ ns ++ " : " ++ g.tyTex ++ "\\}"
       | .strictImplicit => "\\{" ++ ns ++ " : " ++ g.tyTex ++ "\\}"
       | .instImplicit => "[" ++ ns ++ " : " ++ g.tyTex ++ "]"
-    let inner := if body.prec < pQuant then "(" ++ body.tex ++ ")" else body.tex
-    { tex := "\\forall\\ " ++ String.intercalate ",\\ " specs ++ ",\\ " ++ inner
+    { tex := "\\forall\\ " ++ String.intercalate ",\\ " specs ++ ",\\ " ++ body.tex
       prec := pQuant }
 
 mutual
@@ -390,7 +446,7 @@ partial def renderExpr (ctx : Ctx) (e : Expr) : RM Rendered := do
     let disp := binderDisplay ctx n ty
     let tyR ← renderExpr ctx ty
     let bodyR ← renderExpr (ctx.push n disp) body
-    return { tex := "\\lambda " ++ disp ++ " : " ++ tyR.tex ++ ",\\ " ++ bodyR.tex, prec := pLambda }
+    return { tex := "\\lambda " ++ disp ++ " : " ++ delimited tyR ++ ",\\ " ++ bodyR.tex, prec := pLambda }
   | .forallE .. =>
     renderForall ctx e
   | .letE n ty val body _ =>
@@ -399,7 +455,7 @@ partial def renderExpr (ctx : Ctx) (e : Expr) : RM Rendered := do
     let valR ← renderExpr ctx val
     let bodyR ← renderExpr (ctx.push n disp) body
     return {
-      tex := "\\mathrm{let}\\ " ++ disp ++ " : " ++ tyR.tex ++ " := " ++ valR.tex
+      tex := "\\mathrm{let}\\ " ++ disp ++ " : " ++ delimited tyR ++ " := " ++ delimited valR
         ++ "\\ \\mathrm{in}\\ " ++ bodyR.tex
       prec := pLambda }
   | .mdata _ body =>
@@ -429,13 +485,13 @@ partial def renderForall (ctx : Ctx) (e : Expr) : RM Rendered := do
         let disp := binderDisplay ctx n ty
         let groups :=
           if groups.isEmpty then
-            groups.push { names := #[disp], tyTex := tyR.tex, bi }
+            groups.push { names := #[disp], tyTex := delimited tyR, bi }
           else
             let last := groups[groups.size - 1]!
-            if last.bi == bi && last.tyTex == tyR.tex then
+            if last.bi == bi && last.tyTex == delimited tyR then
               groups.set! (groups.size - 1) { last with names := last.names.push disp }
             else
-              groups.push { names := #[disp], tyTex := tyR.tex, bi }
+              groups.push { names := #[disp], tyTex := delimited tyR, bi }
         go (ctx.push n disp) groups body
       else
         let tyR ← renderExpr ctx ty
@@ -594,7 +650,7 @@ partial def knownConst (ctx : Ctx) (whole : Expr) (name : Name) (args : Array Ex
         let disp := binderDisplay ctx n ty
         let tyR ← renderExpr ctx ty
         let bodyR ← renderExpr (ctx.push n disp) body
-        return some { tex := quant ++ "\\ " ++ disp ++ " : " ++ tyR.tex ++ ",\\ " ++ bodyR.tex, prec := pQuant }
+        return some { tex := quant ++ "\\ " ++ disp ++ " : " ++ delimited tyR ++ ",\\ " ++ bodyR.tex, prec := pQuant }
       | _ =>
         let αR ← if args.size >= 2 then renderExpr ctx (lastArg args 1) else pure { tex := "\\_", prec := pAtom }
         let pR ← renderExpr ctx p
@@ -875,14 +931,14 @@ partial def knownConst (ctx : Ctx) (whole : Expr) (name : Name) (args : Array Ex
         let bodyR ← renderExpr (ctx.push n disp) body
         match s.getAppFn with
         | .const `Finset.univ _ =>
-          return some { tex := op ++ "_{" ++ disp ++ "}\\ " ++ bodyR.tex, prec := pApp }
+          return some { tex := op ++ "_{" ++ disp ++ "}\\ " ++ bigOpBody bodyR, prec := pApp }
         | .const `Finset.range _ =>
           let sargs := s.getAppArgs
           let nR ← renderExpr ctx (lastArg sargs 0)
-          return some { tex := op ++ "_{" ++ disp ++ "=0}^{" ++ nR.tex ++ "-1}\\ " ++ bodyR.tex, prec := pApp }
+          return some { tex := op ++ "_{" ++ disp ++ "=0}^{" ++ nR.tex ++ "-1}\\ " ++ bigOpBody bodyR, prec := pApp }
         | _ =>
           let sR ← renderExpr ctx s
-          return some { tex := op ++ "_{" ++ disp ++ " \\in " ++ sR.tex ++ "}\\ " ++ bodyR.tex, prec := pApp }
+          return some { tex := op ++ "_{" ++ disp ++ " \\in " ++ sR.tex ++ "}\\ " ++ bigOpBody bodyR, prec := pApp }
       | _ =>
         let fR ← renderExpr ctx f
         let sR ← renderExpr ctx s
@@ -895,7 +951,7 @@ partial def knownConst (ctx : Ctx) (whole : Expr) (name : Name) (args : Array Ex
       | .lam n ty body _ =>
         let disp := binderDisplay ctx n ty
         let bodyR ← renderExpr (ctx.push n disp) body
-        return some { tex := "\\sum'_{" ++ disp ++ "}\\ " ++ bodyR.tex, prec := pApp }
+        return some { tex := "\\sum'_{" ++ disp ++ "}\\ " ++ bigOpBody bodyR, prec := pApp }
       | _ =>
         let fR ← renderExpr ctx f
         return some { tex := "\\sum'\\ " ++ fR.tex, prec := pApp }
@@ -909,7 +965,7 @@ partial def knownConst (ctx : Ctx) (whole : Expr) (name : Name) (args : Array Ex
         | .lam n ty body _ =>
           let disp := binderDisplay ctx n ty
           let bodyR ← renderExpr (ctx.push n disp) body
-          pure ("\\sum'_{" ++ disp ++ "}\\ " ++ bodyR.tex)
+          pure ("\\sum'_{" ++ disp ++ "}\\ " ++ bigOpBody bodyR)
         | _ =>
           let fR ← renderExpr ctx f
           pure ("\\sum'\\ " ++ fR.tex)
@@ -939,7 +995,7 @@ partial def knownConst (ctx : Ctx) (whole : Expr) (name : Name) (args : Array Ex
         let disp := binderDisplay ctx n ty
         let bodyR ← renderExpr (ctx.push n disp) body
         return some {
-          tex := "\\int_{" ++ a.tex ++ "}^{" ++ b.tex ++ "} " ++ bodyR.tex ++ "\\,d" ++ disp,
+          tex := "\\int_{" ++ a.tex ++ "}^{" ++ b.tex ++ "} " ++ bigOpBody bodyR ++ "\\,d" ++ disp,
           prec := pApp
         }
       | _ => return none
@@ -953,7 +1009,7 @@ partial def knownConst (ctx : Ctx) (whole : Expr) (name : Name) (args : Array Ex
         let disp := binderDisplay ctx n ty
         let bodyR ← renderExpr (ctx.push n disp) body
         return some {
-          tex := "\\int " ++ bodyR.tex ++ "\\,d" ++ μ.tex,
+          tex := "\\int " ++ bigOpBody bodyR ++ "\\,d" ++ μ.tex,
           prec := pApp
         }
       | _ => return none
@@ -985,7 +1041,39 @@ partial def knownConst (ctx : Ctx) (whole : Expr) (name : Name) (args : Array Ex
       let d : Rendered := { tex := "\\det(" ++ a.tex ++ ")", prec := pApp }
       return some (← applyExtra ctx d (vis.extract 1 vis.size))
     else return none
-  | _ => return none
+  -- Match ----------------------------------------------------------------------
+  | `namedPattern =>
+    if args.size == 4 then
+      let x ← renderExpr ctx args[1]!
+      let p ← renderExpr ctx args[2]!
+      return some { tex := x.tex ++ "@" ++ appArg p, prec := pApp }
+    else return none
+  | _ =>
+    match ctx.env?.bind (matchParts? · name args) with
+    | some parts => return some (← renderMatch ctx parts)
+    | none => return none
+
+partial def renderMatch (ctx : Ctx) (parts : MatchParts) : RM Rendered := do
+  let discrs ← parts.discrs.mapM (renderExpr ctx)
+  -- `let`, `\lambda` and quantifiers would swallow the comma before the next discriminant.
+  let discrTexs := discrs.map (childTex · pQuant (sameNeedsParens := true))
+  let discrTex := if discrs.size == 1 then delimited discrs[0]! else String.intercalate ", " discrTexs.toList
+  let rows ← parts.alts.mapM (renderAlt ctx)
+  let r : Rendered := {
+    tex := "\\mathrm{match}\\ " ++ discrTex ++ "\\ \\mathrm{with}\\ \\begin{cases} "
+      ++ String.intercalate " \\\\ " rows.toList ++ " \\end{cases}"
+    prec := pMatch }
+  applyExtra ctx r parts.extra
+
+partial def renderAlt (ctx : Ctx) (alt : MatchAlt) : RM String := do
+  let mut ctx := ctx
+  for h : i in [0:alt.binders.size] do
+    let (n, ty) := alt.binders[i]
+    let unused := !alt.body.hasLooseBVar (alt.binders.size - 1 - i)
+    ctx := ctx.push n (if unused && (userBinderName? n).isNone then "\\_" else binderDisplay ctx n ty)
+  let patterns ← alt.patterns.mapM (renderExpr ctx)
+  let body ← renderExpr ctx alt.body
+  return String.intercalate ", " (patterns.toList.map (·.tex)) ++ " & \\Rightarrow " ++ body.tex
 
 partial def renderUnknownConst (ctx : Ctx) (name : Name) (args : Array Expr) : RM Rendered := do
   let st ← get

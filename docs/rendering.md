@@ -147,7 +147,7 @@ Runnable examples for sets, sums, derivatives, integrals and matrices live in
 | `Matrix.transpose` | `a^{\mathsf{T}}` | Extra explicit arguments are applied afterwards |
 | `Matrix.det` | `\det(a)` | Extra explicit arguments are applied afterwards |
 
-## Binders, lambdas, `let` and projections
+## Binders, lambdas, `let`, `match` and projections
 
 | Lean construct | Emitted LaTeX | Notes |
 | --- | --- | --- |
@@ -157,7 +157,10 @@ Runnable examples for sets, sums, derivatives, integrals and matrices live in
 | Instance binder `[x : α]` | `\forall\ [x : α],\ ...` | |
 | Non-dependent arrow `α → β` | `\alpha \to \beta` | |
 | Lambda `λ x : α, e` | `\lambda x : α,\ e` | |
-| `let x : α := v; body` | `\mathrm{let}\ x : α := v\ \mathrm{in}\ body` | |
+| `let x : α := v; body` | `\mathrm{let}\ x : α := v\ \mathrm{in}\ body` | `have` renders the same way |
+| `match x with \| p => e \| ...` | `\mathrm{match}\ x\ \mathrm{with}\ \begin{cases} p & \Rightarrow e \\ ... \end{cases}` | Several discriminants are separated by commas; needs `amsmath` |
+| `let (a, b) := p; e` | as a `match` with one case | Lean elaborates it to a `match` |
+| Named pattern `m@p` | `m@p` | |
 | Projection `Proj i e` | `\mathrm{proj}_{i+1}(e)` | One-based index |
 | Bound variable | binder display name | Falls back to `x_{i}` if the context has no name |
 | Free variable | `\operatorname{name}` | |
@@ -167,7 +170,8 @@ Binder names that are not usable in LaTeX (`_`-prefixed names, `inst`, `this`,
 or names containing `✝`) are replaced by a type-based fallback (`n` for `Nat`,
 `z` for `Int`, `q` for `Rat`, `x` for `Real`/unknown, `z` for `Complex`, `b`
 for `Bool`, `h` for `Prop`, `xs` for `List`, `s` for `Set`, `f` for
-`Function`). Duplicate display names get a `_N` suffix.
+`Function`). Duplicate display names get a `_N` suffix. In a
+`match` pattern, an unnamed variable that the case does not use renders as `\_`.
 
 ## Precedence and parentheses
 
@@ -192,6 +196,7 @@ Parentheses are inserted only when a child binds more loosely than its context.
 | 10 | `\leftrightarrow` |
 | 5 | quantifiers `\forall`, `\exists` |
 | 3 | `\lambda` and `\mathrm{let}` |
+| 2 | `\mathrm{match}` |
 
 Associativity is per operator (`+` and `\cdot` group left, `\to`, `\land`,
 `\lor`, `\cup`, `\cap` and `++` group right, relations do not group). `Tests.lean`
@@ -237,8 +242,12 @@ Namespace names are escaped for LaTeX text.
 - **No renderers for inductive types, structures, instances or classes.** Only
   `theorem`, `definition`/`abbrev`, `axiom` and `opaque` declarations are
   extracted; other commands are skipped.
-- **`match` expressions** have no dedicated renderer; they reach the fallback
-  path as an unknown constant.
+- **`match h : x with`** has no dedicated renderer, because the output has no
+  place for `h`. It reaches the fallback path as an unknown constant, such as
+  `foo.match_1`.
+- **Patterns use the same renderers as other terms.** `k + 1` renders as
+  `\mathrm{succ}(k)`, and a constructor without a renderer, such as `true`,
+  falls back with a warning.
 - **Partially applied `List.cons`** (for example `List.cons x xs` where `xs` is
   a variable) is not collected into a list literal and falls back to unknown
   constant handling.
