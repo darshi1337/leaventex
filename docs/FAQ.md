@@ -38,7 +38,7 @@ Choose a mode using `--fallback`, for example:
 leaventex input.lean --fallback placeholder
 ```
 
-See the [README](../README.md).
+See the [command-line reference](cli.md#fallback-modes) and the [README](../README.md).
 
 ## 5. Can I include definitions and proofs in the output?
 
@@ -50,7 +50,7 @@ Yes. Use these CLI options:
 - `--standalone`: Generates a complete LaTeX document with a preamble.
 - `--stdout`: Prints the generated LaTeX to standard output.
 
-See the [README](../README.md).
+See the [command-line reference](cli.md) for every option, and the [README](../README.md).
 
 ## 6. What if my Lean file has errors?
 
@@ -61,6 +61,7 @@ For setup and troubleshooting, see the [Contributing Guide](../CONTRIBUTING.md) 
 ## 7. Where can I find more information?
 
 - [README](../README.md) – Project overview and usage.
+- [Command-line reference](cli.md) – Options, defaults and exit codes.
 - [Contributing Guide](../CONTRIBUTING.md) – Setup and contribution instructions.
 - [CI Documentation](CI.md) – Build, test and documentation checks.
 - [Support](../SUPPORT.md) – Getting help.

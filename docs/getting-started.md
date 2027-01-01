@@ -155,6 +155,8 @@ needs no Mathlib and shows the expected rendered LaTeX.
 
 - Run `lake exe leaventex --help` for every option, including `--fallback` and
   `--diagnostics`.
+- Read [cli.md](cli.md) for each option's default and accepted syntax, where output
+  goes, and the exit codes.
 - Read [diagnostics.md](diagnostics.md) for the `--diagnostics json` output
   schema.
 - Read [rendering.md](rendering.md) to see which Lean constructs have dedicated
