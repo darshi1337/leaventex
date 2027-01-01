@@ -7,6 +7,7 @@ on:
       - 'scripts/**'
       - 'lean-toolchain'
       - 'lakefile.*'
+      - 'lake-manifest.json'
       - 'Main.lean'
       - '.github/workflows/pdflatex.yml'
   pull_request:
