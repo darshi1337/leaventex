@@ -34,12 +34,14 @@ structure Item where
   type : Expr
   source : String
   proofSource? : Option String := none
+  range? : Option SourceRange := none
   deriving Inhabited
 
 structure ExtractResult where
   items : Array Item := #[]
   errors : Array String := #[]
   messages : Array String := #[]
+  diagnostics : Array Diagnostic := #[]
   env? : Option Environment := none
 
 def isPrivateName (n : Name) : Bool :=
@@ -57,6 +59,14 @@ def sourceOf (input : String) (stx : Syntax) : String :=
       (String.fromUTF8! (input.toByteArray.extract start stop)).trimAscii.copy
     else ""
   | none => ""
+
+/-- Convert a syntax node's byte range into 1-based line / 0-based column positions. -/
+def sourceRangeOf (fileMap : FileMap) (stx : Syntax) : Option SourceRange :=
+  stx.getRange?.map fun r =>
+    let s := fileMap.toPosition r.start
+    let e := fileMap.toPosition r.stop
+    { «start» := { line := s.line, column := s.column }
+      «end» := { line := e.line, column := e.column } }
 
 def identOfSyntax (stx : Syntax) : Option Name :=
   if stx.isIdent then
@@ -120,15 +130,36 @@ unsafe def extractFile (input : String) (fileName : String) : IO ExtractResult :
     Elab.IO.processCommands inputCtx parserState (Elab.Command.mkState env headerMessages {})
   let mut errors : Array String := #[]
   let mut messages : Array String := #[]
+  let mut diagnostics : Array Diagnostic := #[]
   for msg in state.commandState.messages.toList do
     let text ← msg.toString
+    let rawMsg := (← msg.data.toString).trimAscii.copy
+    let startPos : SourcePos := { line := msg.pos.line, column := msg.pos.column }
+    let endPos : SourcePos := match msg.endPos with
+      | some p => { line := p.line, column := p.column }
+      | none => startPos
+    let diagRange : SourceRange := { «start» := startPos, «end» := endPos }
     match msg.severity with
-    | .error => errors := errors.push text
-    | .warning => messages := messages.push text
+    | .error =>
+      errors := errors.push text
+      diagnostics := diagnostics.push {
+        severity := .error
+        message := rawMsg
+        file := some msg.fileName
+        range := some diagRange
+      }
+    | .warning =>
+      messages := messages.push text
+      diagnostics := diagnostics.push {
+        severity := .warning
+        message := rawMsg
+        file := some msg.fileName
+        range := some diagRange
+      }
     | .information => pure ()
   let mut items : Array Item := #[]
   if !errors.isEmpty then
-    return { items, errors, messages }
+    return { items, errors, messages, diagnostics }
   let mut scope : ScopeState := {}
   for cmd in state.commands do
     let k := cmd.getKind
@@ -159,10 +190,11 @@ unsafe def extractFile (input : String) (fileName : String) : IO ExtractResult :
             | some kind =>
               let source := sourceOf input cmd
               let proofSource? := if kind == .theorem then proofSourceOf input decl else none
-              items := items.push { name := fullName, kind, type := ci.type, source, proofSource? }
+              let range? := sourceRangeOf inputCtx.fileMap cmd
+              items := items.push { name := fullName, kind, type := ci.type, source, proofSource?, range? }
             | none => pure ()
           | none => pure ()
       | _, _ => pure ()
-  return { items, errors, messages, env? := some state.commandState.env }
+  return { items, errors, messages, diagnostics, env? := some state.commandState.env }
 
 end LeaVenTex
