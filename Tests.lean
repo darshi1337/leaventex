@@ -138,6 +138,8 @@ def letMatchCases : List (String × String × String) := [
     r#"\forall\ o : \mathrm{Option}\ \mathbb{N},\ \mathrm{match}\ o\ \mathrm{with}\ \begin{cases} \mathrm{none} & \Rightarrow \top \\ \mathrm{some}(n) & \Rightarrow \mathrm{match}\ n\ \mathrm{with}\ \begin{cases} 0 & \Rightarrow \bot \\ \_ & \Rightarrow \top \end{cases} \end{cases}"#),
   ("match_let_discriminant", "∀ n : Nat, match (let j := n; j), n with | 0, 0 => True | _, _ => False",
     r#"\forall\ n : \mathbb{N},\ \mathrm{match}\ (\mathrm{let}\ j : \mathbb{N} := n\ \mathrm{in}\ j), n\ \mathrm{with}\ \begin{cases} 0, 0 & \Rightarrow \top \\ \_, \_ & \Rightarrow \bot \end{cases}"#),
+  ("match_single_let_discriminant", "∀ n : Nat, match (let j := n; j) with | 0 => True | _ => False",
+    r#"\forall\ n : \mathbb{N},\ \mathrm{match}\ (\mathrm{let}\ j : \mathbb{N} := n\ \mathrm{in}\ j)\ \mathrm{with}\ \begin{cases} 0 & \Rightarrow \top \\ \_ & \Rightarrow \bot \end{cases}"#),
   ("match_operand", "∀ n : Nat, (match n with | 0 => 1 | k + 1 => k) + 1 = n",
     r#"\forall\ n : \mathbb{N},\ (\mathrm{match}\ n\ \mathrm{with}\ \begin{cases} 0 & \Rightarrow 1 \\ \mathrm{succ}(k) & \Rightarrow k \end{cases}) + 1 = n"#),
   ("match_left_operand", "∀ p : Nat × Nat, (let (a, b) := p; a = b) ∧ True",
@@ -160,17 +162,25 @@ unsafe def checkLetMatch : TestM Unit := do
   let stubs := "def Finset (T : Type) : Type := T → Prop
 def Finset.univ {T : Type} : Finset T := fun _ => True
 def Finset.sum {T : Type} (_ : Finset T) (_ : T → Nat) : Nat := 0
+def Finset.prod {T : Type} (_ : Finset T) (_ : T → Prop) : Prop := True
 "
   let axioms := letMatchCases.map fun (name, type, _) => s!"axiom {name} : {type}\n"
   -- `match h : o with` cannot be shown faithfully, so it must keep the warning fallback.
   let named := "axiom match_named : ∀ o : Option Nat, match _h : o with | none => True | some _ => False\n"
-  let result ← extractFile (stubs ++ String.join axioms ++ named) "LetMatch.lean"
+  let quantifier := "axiom forall_in_prod : Finset.prod Finset.univ (fun k : Nat => ∀ j : Nat, j = k) = True\n"
+  let result ← extractFile (stubs ++ String.join axioms ++ named ++ quantifier) "LetMatch.lean"
   check "let/match source elaborates" (String.intercalate "\n" result.errors.toList) ""
   for (name, _, expected) in letMatchCases do
     let item ← findItem result name
     let (rendered, warnings, _) := renderWithConfig {} (some item.name) item.type result.env?
     check name rendered.tex expected
     check s!"{name} warnings" (toString warnings.size) "0"
+  let quantItem ← findItem result "forall_in_prod"
+  let (quantRendered, quantWarnings, _) :=
+    renderWithConfig {} (some quantItem.name) quantItem.type result.env?
+  check "forall_in_prod" quantRendered.tex
+    r#"\prod_{k}\ (\forall\ j : \mathbb{N},\ j = k) = \top"#
+  check "forall_in_prod warnings" (toString quantWarnings.size) "0"
   let item ← findItem result "match_named"
   let (_, warnings, errors) := renderWithConfig {} none item.type result.env?
   check "named match warns" (toString (warnings.map (·.message)))

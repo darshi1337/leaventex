@@ -176,7 +176,11 @@ for `Bool`, `h` for `Prop`, `xs` for `List`, `s` for `Set`, `f` for
 ## Precedence and parentheses
 
 Each `Rendered` value carries a precedence level; higher binds tighter.
-Parentheses are inserted only when a child binds more loosely than its context.
+Parentheses are inserted only when a child binds more loosely than its context,
+except in tail positions such as the body of a quantifier, where an open-ended
+construct extends to the end. A sum, product or integral body is parenthesized
+when it is a `let`, `\lambda`, `match` or quantifier, so text after the big
+operator cannot be read as part of the body.
 
 | Level | Construct |
 | --- | --- |

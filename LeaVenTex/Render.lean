@@ -80,8 +80,9 @@ def appArg (r : Rendered) : String :=
 /-- A position followed by its own delimiter, such as `in` or a comma. Only a `match` needs parentheses. -/
 def delimited (r : Rendered) : String := childTex r pLambda (sameNeedsParens := false)
 
-/-- Body of a big operator: an open-ended `let` or `\lambda` would swallow what follows the sum. -/
-def bigOpBody (r : Rendered) : String := childTex r pQuant (sameNeedsParens := false)
+/-- Body of a big operator: an open-ended `let`, `\lambda`, `match` or quantifier would swallow
+what follows the operator. -/
+def bigOpBody (r : Rendered) : String := childTex r pQuant (sameNeedsParens := true)
 
 /-! ## Text and name escaping -/
 
@@ -942,7 +943,7 @@ partial def knownConst (ctx : Ctx) (whole : Expr) (name : Name) (args : Array Ex
       | _ =>
         let fR ← renderExpr ctx f
         let sR ← renderExpr ctx s
-        return some { tex := op ++ "_{" ++ sR.tex ++ "}\\ " ++ fR.tex, prec := pApp }
+        return some { tex := op ++ "_{" ++ sR.tex ++ "}\\ " ++ bigOpBody fR, prec := pApp }
     else return none
   | `tsum =>
     if hasArgs args 1 then
@@ -954,7 +955,7 @@ partial def knownConst (ctx : Ctx) (whole : Expr) (name : Name) (args : Array Ex
         return some { tex := "\\sum'_{" ++ disp ++ "}\\ " ++ bigOpBody bodyR, prec := pApp }
       | _ =>
         let fR ← renderExpr ctx f
-        return some { tex := "\\sum'\\ " ++ fR.tex, prec := pApp }
+        return some { tex := "\\sum'\\ " ++ bigOpBody fR, prec := pApp }
     else return none
   | `HasSum =>
     if hasArgs args 2 then
@@ -968,7 +969,7 @@ partial def knownConst (ctx : Ctx) (whole : Expr) (name : Name) (args : Array Ex
           pure ("\\sum'_{" ++ disp ++ "}\\ " ++ bigOpBody bodyR)
         | _ =>
           let fR ← renderExpr ctx f
-          pure ("\\sum'\\ " ++ fR.tex)
+          pure ("\\sum'\\ " ++ bigOpBody fR)
       return some { tex := sumTex ++ " = " ++ a.tex, prec := pRel }
     else return none
   | `HasDerivAt =>
@@ -1055,9 +1056,9 @@ partial def knownConst (ctx : Ctx) (whole : Expr) (name : Name) (args : Array Ex
 
 partial def renderMatch (ctx : Ctx) (parts : MatchParts) : RM Rendered := do
   let discrs ← parts.discrs.mapM (renderExpr ctx)
-  -- `let`, `\lambda` and quantifiers would swallow the comma before the next discriminant.
+  -- Open-ended discriminants would swallow `with` or the comma before the next discriminant.
   let discrTexs := discrs.map (childTex · pQuant (sameNeedsParens := true))
-  let discrTex := if discrs.size == 1 then delimited discrs[0]! else String.intercalate ", " discrTexs.toList
+  let discrTex := String.intercalate ", " discrTexs.toList
   let rows ← parts.alts.mapM (renderAlt ctx)
   let r : Rendered := {
     tex := "\\mathrm{match}\\ " ++ discrTex ++ "\\ \\mathrm{with}\\ \\begin{cases} "
