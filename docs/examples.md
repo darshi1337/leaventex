@@ -66,8 +66,9 @@ one of them exactly when you run `lake exe render-tests`.
 
 | Theorem | Rendered statement |
 | --- | --- |
-| `integral_square` | `\forall\ a\ b : \mathbb{R},\ \int_{a}^{b} \lambda x : \mathbb{R},\ x \cdot x\,dx = a \cdot a` |
-| `bochner_integral_square` | `\forall\ m : \mathbb{R},\ \int \lambda x : \mathbb{R},\ x \cdot x\,dm = m \cdot m` |
+| `integral_square` | `\forall\ a\ b : \mathbb{R},\ \int_{a}^{b} x \cdot x\,dx = a \cdot a` |
+| `integral_zero` | `\forall\ a : \mathbb{R},\ \int_{a}^{a} x \cdot x\,dx = a \cdot a` |
+| `bochner_integral_square` | `\forall\ m : \mathbb{R},\ \int x \cdot x\,dm = m \cdot m` |
 
 ## Matrices
 

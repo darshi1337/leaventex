@@ -930,17 +930,33 @@ partial def knownConst (ctx : Ctx) (whole : Expr) (name : Name) (args : Array Ex
       return some (← applyExtra ctx d (vis.extract 1 vis.size))
     else return none
   | `intervalIntegral.integral =>
-    if hasArgs args 3 then
-      let a ← renderExpr ctx (lastArg args 2)
-      let b ← renderExpr ctx (lastArg args 1)
-      let f ← renderExpr ctx (lastArg args 0)
-      return some { tex := "\\int_{" ++ a.tex ++ "}^{" ++ b.tex ++ "} " ++ f.tex ++ "\\,dx", prec := pApp }
+    let vis := explicitArgs ctx name args
+    if vis.size == 3 then
+      let a ← renderExpr ctx vis[0]!
+      let b ← renderExpr ctx vis[1]!
+      match vis[2]! with
+      | .lam n ty body _ =>
+        let disp := binderDisplay ctx n ty
+        let bodyR ← renderExpr (ctx.push n disp) body
+        return some {
+          tex := "\\int_{" ++ a.tex ++ "}^{" ++ b.tex ++ "} " ++ bodyR.tex ++ "\\,d" ++ disp,
+          prec := pApp
+        }
+      | _ => return none
     else return none
   | `MeasureTheory.integral =>
-    if hasArgs args 2 then
-      let μ ← renderExpr ctx (lastArg args 1)
-      let f ← renderExpr ctx (lastArg args 0)
-      return some { tex := "\\int " ++ f.tex ++ "\\,d" ++ μ.tex, prec := pApp }
+    let vis := explicitArgs ctx name args
+    if vis.size == 2 then
+      let μ ← renderExpr ctx vis[0]!
+      match vis[1]! with
+      | .lam n ty body _ =>
+        let disp := binderDisplay ctx n ty
+        let bodyR ← renderExpr (ctx.push n disp) body
+        return some {
+          tex := "\\int " ++ bodyR.tex ++ "\\,d" ++ μ.tex,
+          prec := pApp
+        }
+      | _ => return none
     else return none
   | `Filter.Tendsto =>
     if hasArgs args 3 then

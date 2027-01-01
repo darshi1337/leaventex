@@ -152,6 +152,39 @@ unsafe def runTests : IO UInt32 := do
     if errors2.isEmpty then
       modify (fun (s : TestState) => { s with failures := s.failures + 1 })
       IO.eprintln "FAIL unknown constant should error under fallback := .error"
+    -- Unsupported integral shapes should use the warning fallback.
+    let unsupportedMeasureIntegral : Expr :=
+      mkApp (mkConst `MeasureTheory.integral) (mkNatLit 1)
+    let (_, measureWarnings, measureErrors) :=
+      renderWithConfig {} none unsupportedMeasureIntegral
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if measureWarnings.isEmpty || !measureErrors.isEmpty then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln "FAIL unsupported measure integral should warn and use the default fallback"
+    let unsupportedIntegral : Expr :=
+      mkApp (mkConst `intervalIntegral.integral) (mkNatLit 1)
+    let (_, integralWarnings, integralErrors) :=
+      renderWithConfig {} none unsupportedIntegral
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if integralWarnings.isEmpty || !integralErrors.isEmpty then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln "FAIL unsupported integral should warn and use the default fallback"
+    let nonLambdaMeasureIntegral : Expr :=
+      mkApp (mkApp (mkConst `MeasureTheory.integral) (mkNatLit 1)) (mkConst `f)
+    let (_, measureShapeWarnings, measureShapeErrors) :=
+      renderWithConfig {} none nonLambdaMeasureIntegral
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if measureShapeWarnings.isEmpty || !measureShapeErrors.isEmpty then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln "FAIL non-lambda measure integrand should warn and use the default fallback"
+    let nonLambdaIntegral : Expr :=
+      mkApp (mkApp (mkApp (mkConst `intervalIntegral.integral) (mkNatLit 1)) (mkNatLit 2)) (mkConst `f)
+    let (_, integralShapeWarnings, integralShapeErrors) :=
+      renderWithConfig {} none nonLambdaIntegral
+    modify (fun (s : TestState) => { s with checks := s.checks + 1 })
+    if integralShapeWarnings.isEmpty || !integralShapeErrors.isEmpty then
+      modify (fun (s : TestState) => { s with failures := s.failures + 1 })
+      IO.eprintln "FAIL non-lambda integral integrand should warn and use the default fallback"
     -- Document assembly
     let fragment := buildDocument "Test.lean" result.items {} result.env?
     checkContains "fragment preamble" fragment.latex "\\newtheorem{leaventexthm}"
@@ -238,8 +271,9 @@ unsafe def runTests : IO UInt32 := do
       ("hasDerivAt_square", r#"\forall\ x : \mathbb{R},\ \mathrm{HasDerivAt}(\lambda y : \mathbb{R},\ y \cdot y, 2 \cdot x, x)"#)
     ]
     checkExample "examples/Integrals.lean" [
-      ("integral_square", r#"\forall\ a\ b : \mathbb{R},\ \int_{a}^{b} \lambda x : \mathbb{R},\ x \cdot x\,dx = a \cdot a"#),
-      ("bochner_integral_square", r#"\forall\ m : \mathbb{R},\ \int \lambda x : \mathbb{R},\ x \cdot x\,dm = m \cdot m"#)
+      ("integral_square", r#"\forall\ a\ b : \mathbb{R},\ \int_{a}^{b} x \cdot x\,dx = a \cdot a"#),
+      ("integral_zero", r#"\forall\ a : \mathbb{R},\ \int_{a}^{a} x \cdot x\,dx = a \cdot a"#),
+      ("bochner_integral_square", r#"\forall\ m : \mathbb{R},\ \int x \cdot x\,dm = m \cdot m"#)
     ]
     checkExample "examples/Matrices.lean" [
       ("matrix_mul_type", r#"\forall\ a : \mathrm{Mat}_{2 \times 3}(\mathbb{R}),\ b : \mathrm{Mat}_{3 \times 4}(\mathbb{R}),\ a \cdot b = a \cdot b"#),
