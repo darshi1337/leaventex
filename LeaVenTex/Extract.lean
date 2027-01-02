@@ -10,6 +10,9 @@ inductive ItemKind where
   | definition
   | axiom
   | opaque
+  | inductive
+  | structure
+  | instance
   deriving Repr, DecidableEq, Inhabited
 
 namespace ItemKind
@@ -19,12 +22,18 @@ def label : ItemKind → String
   | .definition => "Definition"
   | .axiom => "Axiom"
   | .opaque => "Opaque declaration"
+  | .inductive => "Inductive type"
+  | .structure => "Structure"
+  | .instance => "Instance"
 
 def lowerLabel : ItemKind → String
   | .theorem => "theorem"
   | .definition => "definition"
   | .axiom => "axiom"
   | .opaque => "opaque declaration"
+  | .inductive => "inductive type"
+  | .structure => "structure"
+  | .instance => "instance"
 
 end ItemKind
 
@@ -35,6 +44,8 @@ structure Item where
   source : String
   proofSource? : Option String := none
   range? : Option SourceRange := none
+  constructors : Array (Name × Expr) := #[]
+  fields : Array (Name × Expr) := #[]
   deriving Inhabited
 
 structure ExtractResult where
@@ -84,9 +95,13 @@ def declNameOf (decl : Syntax) : Option Name :=
 def declarationKind? (decl : Syntax) : Option ItemKind :=
   let k := decl.getKind
   if k == ``Parser.Command.«theorem» then some .theorem
-  else if k == ``Parser.Command.definition || k == ``Parser.Command.«abbrev» then some .definition
+  else if k == ``Parser.Command.definition ||
+      k == ``Parser.Command.«abbrev» then some .definition
   else if k == ``Parser.Command.«axiom» then some .axiom
   else if k == ``Parser.Command.«opaque» then some .opaque
+  else if k == ``Parser.Command.«inductive» then some .inductive
+  else if k == ``Parser.Command.«structure» then some .structure
+  else if k == ``Parser.Command.«instance» then some .instance
   else none
 
 def isDeclVal (stx : Syntax) : Bool :=
@@ -103,12 +118,17 @@ def proofSourceOf (input : String) (decl : Syntax) : Option String :=
     some text
   | none => none
 
-def kindOfConstant (ci : ConstantInfo) : Option ItemKind :=
+def kindOfConstant (env : Environment) (ci : ConstantInfo) : Option ItemKind :=
   match ci with
   | .thmInfo _ => some .theorem
   | .defnInfo _ => some .definition
   | .axiomInfo _ => some .axiom
   | .opaqueInfo _ => some .opaque
+  | .inductInfo _ =>
+      if Lean.isStructure env ci.name then
+        some .structure
+      else
+        some .inductive
   | _ => none
 
 structure ScopeState where
@@ -181,20 +201,61 @@ unsafe def extractFile (input : String) (fileName : String) : IO ExtractResult :
     else if k == ``Parser.Command.declaration then
       let decl := cmd[1]
       match declarationKind? decl, declNameOf decl with
-      | some _, some shortName =>
+      | some syntaxKind, some shortName =>
         let fullName := scope.current ++ shortName
         if !isPrivateName fullName then
-          match state.commandState.env.find? fullName with
+          let env := state.commandState.env
+          match env.find? fullName with
           | some ci =>
-            match kindOfConstant ci with
-            | some kind =>
+            let kind :=
+              if syntaxKind == .instance then
+                some .instance
+              else
+                kindOfConstant env ci
+            match kind with
+            | some itemKind =>
               let source := sourceOf input cmd
-              let proofSource? := if kind == .theorem then proofSourceOf input decl else none
+              let proofSource? :=
+                if itemKind == .theorem then
+                  proofSourceOf input decl
+                else
+                  none
               let range? := sourceRangeOf inputCtx.fileMap cmd
-              items := items.push { name := fullName, kind, type := ci.type, source, proofSource?, range? }
+
+              let constructors : Array (Name × Expr) :=
+                match ci with
+                | .inductInfo info =>
+                    info.ctors.toArray.filterMap fun ctorName =>
+                      match env.find? ctorName with
+                      | some ctorInfo => some (ctorName, ctorInfo.type)
+                      | none => none
+                | _ => #[]
+
+              let fields : Array (Name × Expr) :=
+                if itemKind == .structure then
+                  (Lean.getStructureFields env fullName).filterMap fun fieldName =>
+                    match Lean.getProjFnForField? env fullName fieldName with
+                    | some projName =>
+                        match env.find? projName with
+                        | some fieldInfo => some (fieldName, fieldInfo.type)
+                        | none => none
+                    | none => none
+                else
+                  #[]
+
+              items := items.push {
+                name := fullName
+                kind := itemKind
+                type := ci.type
+                source := source
+                proofSource? := proofSource?
+                range? := range?
+                constructors := constructors
+                fields := fields
+              }
             | none => pure ()
           | none => pure ()
       | _, _ => pure ()
-  return { items, errors, messages, diagnostics, env? := some state.commandState.env }
+return { items, errors, messages, diagnostics, env? := some state.commandState.env }
 
 end LeaVenTex
