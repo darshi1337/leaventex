@@ -234,9 +234,12 @@ Namespace names are escaped for LaTeX text.
 
 ## Known gaps and limitations
 
-- **No renderers for inductive types, structures, instances or classes.** Only
-  `theorem`, `definition`/`abbrev`, `axiom` and `opaque` declarations are
-  extracted; other commands are skipped.
+- **Declaration listings are not mathematical renderings.** Inductive types,
+  structures, classes and named instances are extracted and emitted as
+  deterministic Lean source listings. Their elaborated constructor and field
+  signatures are retained by the extractor. Anonymous instances are skipped
+  because they have no stable source-level name. Theorem-like declarations
+  continue to be rendered from their elaborated types.
 - **`match` expressions** have no dedicated renderer; they reach the fallback
   path as an unknown constant.
 - **Partially applied `List.cons`** (for example `List.cons x xs` where `xs` is
