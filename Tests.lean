@@ -120,6 +120,12 @@ axiom dependent_mixed_types
     i = j ∧ x = n
 
 axiom dependent_product (n : Nat) : Fin n → True
+
+axiom dependent_distinct_types
+    (n : Nat)
+    (i : Fin n)
+    (j : Fin i) :
+    True
 "#
 
 unsafe def runTests : IO UInt32 := do
@@ -150,6 +156,10 @@ unsafe def runTests : IO UInt32 := do
     checkContains "dependent product"
       (← renderIn result "dependent_product")
       "\\mathrm{Fin}\\ n \\to \\top"
+
+    checkContains "distinct dependent binder types stay separate"
+      (← renderIn result "dependent_distinct_types")
+      "i : \\mathrm{Fin}\\ n,\\ j : \\mathrm{Fin}\\ i"
     check "nested logic"
       (← renderIn result "logic")
       "\\forall\\ P\\ Q\\ R : \\mathrm{Prop},\\ (P \\to Q) \\to (Q \\to R) \\to P \\to R"
