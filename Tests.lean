@@ -106,7 +106,7 @@ theorem sets (s t : Set Nat) : Set.Subset s t → Set.Subset s t := fun h => h
 theorem sums : Finset.sum Finset.univ (fun n : Nat => n) = 0 := rfl
 
 theorem derivative : deriv (fun x : Nat => x * x) 3 = 9 := by decide
-"#
+
 axiom dependent_grouping
     (n : Nat)
     (i j : Fin n) :
@@ -118,6 +118,7 @@ axiom dependent_mixed_types
     (x : Nat)
     (j : Fin n) :
     i = j ∧ x = n
+"#
 
 unsafe def runTests : IO UInt32 := do
   initSearchPath (← findSysroot)
@@ -138,13 +139,12 @@ unsafe def runTests : IO UInt32 := do
     check "quantifier grouping"
       (← renderIn result "quant")
       "\\forall\\ a\\ b\\ n : \\mathbb{N},\\ a + n + b = a + b + n"
-      checkContains "dependent binder grouping"
-  (← renderIn result "dependent_grouping")
-  "i\\ j :"
-
-checkContains "mixed dependent binder types"
-  (← renderIn result "dependent_mixed_types")
-  "i :"
+    checkContains "dependent binder grouping"
+      (← renderIn result "dependent_grouping")
+      "i\\\\ j :"
+    checkContains "mixed dependent binder types"
+      (← renderIn result "dependent_mixed_types")
+      "i :"
     check "nested logic"
       (← renderIn result "logic")
       "\\forall\\ P\\ Q\\ R : \\mathrm{Prop},\\ (P \\to Q) \\to (Q \\to R) \\to P \\to R"
