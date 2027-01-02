@@ -394,6 +394,9 @@ unsafe def runTests : IO UInt32 := do
     check "parameterised inductive constructors in source order"
       (String.intercalate ", " (tree.constructors.map (fun entry => entry.1.toString)).toList)
       "Tree.leaf, Tree.branch"
+    check "parameterised inductive source output is exact"
+      (itemBlock {} tree none)
+      "\\subsection*{Inductive type: \\texttt{Tree}}\n\\begin{lstlisting}\ninductive Tree (α : Type) where\n  | leaf (value : α)\n  | branch (left right : Tree α)\n\\end{lstlisting}"
 
     let point ← findItem declarationResult "Point"
     check "structure declaration kind"
@@ -415,6 +418,9 @@ unsafe def runTests : IO UInt32 := do
     let natInstance ← findItem declarationResult "natHasCode"
     check "named instance is extracted"
       (if natInstance.kind == .instance then "true" else "false") "true"
+    check "named instance source output is exact"
+      (itemBlock {} natInstance none)
+      "\\subsection*{Instance: \\texttt{natHasCode}}\n\\begin{lstlisting}\ninstance natHasCode : HasCode Nat where\n  code := fun n => n\n\\end{lstlisting}"
     checkContains "instance source appears in document"
       (buildDocument "examples/InductiveStructures.lean" declarationResult.items
         { includeDefinitions := true } declarationResult.env?).latex
