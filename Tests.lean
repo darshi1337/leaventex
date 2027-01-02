@@ -377,6 +377,52 @@ unsafe def runTests : IO UInt32 := do
     if !hasDiagEntry errJsonStr "error" "Err.lean" then
       modify (fun (s : TestState) => { s with failures := s.failures + 1 })
       IO.eprintln s!"FAIL error JSON did not match schema:\n{errJsonStr}"
+    -- Inductive types, structures, classes, and named instances.
+    let declarationSource ← IO.FS.readFile "examples/InductiveStructures.lean"
+    let declarationResult ← extractFile declarationSource "examples/InductiveStructures.lean"
+    check "inductive/structure example elaborates"
+      (if declarationResult.errors.isEmpty then "true" else "false") "true"
+
+    let shade ← findItem declarationResult "Shade"
+    check "inductive declaration kind"
+      (if shade.kind == .inductive then "true" else "false") "true"
+    check "inductive constructors in source order"
+      (String.intercalate ", " (shade.constructors.map (fun entry => entry.1.toString)).toList)
+      "Shade.light, Shade.dark"
+
+    let tree ← findItem declarationResult "Tree"
+    check "parameterised inductive constructors in source order"
+      (String.intercalate ", " (tree.constructors.map (fun entry => entry.1.toString)).toList)
+      "Tree.leaf, Tree.branch"
+
+    let point ← findItem declarationResult "Point"
+    check "structure declaration kind"
+      (if point.kind == .structure then "true" else "false") "true"
+    check "structure fields in source order"
+      (String.intercalate ", " (point.fields.map (fun entry => entry.1.toString)).toList)
+      "x, y"
+    check "structure source output is exact"
+      (itemBlock {} point none)
+      "\\subsection*{Structure: \\texttt{Point}}\n\\begin{lstlisting}\nstructure Point where\n  x : Int\n  y : Int\n\\end{lstlisting}"
+
+    let hasCode ← findItem declarationResult "HasCode"
+    check "class declaration is extracted as a structure"
+      (if hasCode.kind == .structure then "true" else "false") "true"
+    check "class field is extracted"
+      (String.intercalate ", " (hasCode.fields.map (fun entry => entry.1.toString)).toList)
+      "code"
+
+    let natInstance ← findItem declarationResult "natHasCode"
+    check "named instance is extracted"
+      (if natInstance.kind == .instance then "true" else "false") "true"
+    checkContains "instance source appears in document"
+      (buildDocument "examples/InductiveStructures.lean" declarationResult.items
+        { includeDefinitions := true } declarationResult.env?).latex
+      "instance natHasCode : HasCode Nat where"
+
+    check "source order is preserved for new declaration kinds"
+      (String.intercalate ", " (declarationResult.items.map (fun item => item.name.toString)).toList)
+      "Shade, Tree, Point, HasCode, natHasCode"
     pure ()).run {}
   if state.failures == 0 then
     IO.println s!"All {state.checks} checks passed."
