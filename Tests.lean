@@ -106,6 +106,26 @@ theorem sets (s t : Set Nat) : Set.Subset s t → Set.Subset s t := fun h => h
 theorem sums : Finset.sum Finset.univ (fun n : Nat => n) = 0 := rfl
 
 theorem derivative : deriv (fun x : Nat => x * x) 3 = 9 := by decide
+
+axiom dependent_grouping
+    (n : Nat)
+    (i j : Fin n) :
+    i = j
+
+axiom dependent_mixed_types
+    (n : Nat)
+    (i : Fin n)
+    (x : Nat)
+    (j : Fin n) :
+    i = j ∧ x = n
+
+axiom dependent_product (n : Nat) : Fin n → True
+
+axiom dependent_distinct_types
+    (n : Nat)
+    (i : Fin n)
+    (j : Fin i) :
+    True
 "#
 
 unsafe def runTests : IO UInt32 := do
@@ -127,6 +147,19 @@ unsafe def runTests : IO UInt32 := do
     check "quantifier grouping"
       (← renderIn result "quant")
       "\\forall\\ a\\ b\\ n : \\mathbb{N},\\ a + n + b = a + b + n"
+    checkContains "dependent binder grouping"
+      (← renderIn result "dependent_grouping")
+      "i\\ j : \\mathrm{Fin}\\ n"
+    checkContains "mixed dependent binder types stay separate"
+      (← renderIn result "dependent_mixed_types")
+      "i : \\mathrm{Fin}\\ n,\\ x : \\mathbb{N},\\ j : \\mathrm{Fin}\\ n"
+    checkContains "dependent product"
+      (← renderIn result "dependent_product")
+      "\\mathrm{Fin}\\ n \\to \\top"
+
+    checkContains "distinct dependent binder types stay separate"
+      (← renderIn result "dependent_distinct_types")
+      "i : \\mathrm{Fin}\\ n,\\ j : \\mathrm{Fin}\\ i"
     check "nested logic"
       (← renderIn result "logic")
       "\\forall\\ P\\ Q\\ R : \\mathrm{Prop},\\ (P \\to Q) \\to (Q \\to R) \\to P \\to R"
