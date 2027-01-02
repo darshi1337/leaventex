@@ -12,6 +12,7 @@ and supported declaration forms in action without requiring Mathlib
 | [`examples/Derivatives.lean`](../examples/Derivatives.lean) | `deriv` and `HasDerivAt` |
 | [`examples/Integrals.lean`](../examples/Integrals.lean) | definite and Bochner integrals |
 | [`examples/Matrices.lean`](../examples/Matrices.lean) | matrix types, multiplication, transpose, determinant |
+| [`examples/InductiveStructures.lean`](../examples/InductiveStructures.lean) | inductive types, parameterised constructors, structures, classes, named instances |
 
 Each file starts with local stubs that use the same constant names as Mathlib
 (`Set.Mem`, `Finset.sum`, `deriv`, `intervalIntegral.integral`, `Matrix.det`,
