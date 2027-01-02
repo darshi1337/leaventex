@@ -124,7 +124,9 @@ distribution):
 powershell -ExecutionPolicy Bypass -File scripts/compile-example.ps1
 ```
 
-`scripts/check.ps1` runs the build, the test build and the tests in one command.
+To run the build, the test build and the tests in one command, use
+`bash scripts/check.sh` on Linux and macOS, or `scripts/check.ps1` on Windows.
+Both stop at the first failure.
 
 ### What CI runs
 
