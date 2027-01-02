@@ -396,7 +396,7 @@ unsafe def runTests : IO UInt32 := do
       "Tree.leaf, Tree.branch"
     check "parameterised inductive source output is exact"
       (itemBlock {} tree none)
-      "\\subsection*{Inductive type: \\texttt{Tree}}\n\\begin{lstlisting}\ninductive Tree (α : Type) where\n  | leaf (value : α)\n  | branch (left right : Tree α)\n\\end{lstlisting}"
+      "\\subsection*{Inductive type: \\texttt{Tree}}\n\\begin{lstlisting}\ninductive Tree ((*@\\ensuremath{\\alpha}@*) : Type) where\n  | leaf (value : (*@\\ensuremath{\\alpha}@*))\n  | branch (left right : Tree (*@\\ensuremath{\\alpha}@*))\n\\end{lstlisting}"
 
     let point ← findItem declarationResult "Point"
     check "structure declaration kind"
