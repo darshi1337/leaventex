@@ -27,7 +27,13 @@ Run any example with:
 lake exe leaventex examples/Sets.lean --stdout
 ```
 
-All five also compile to a PDF as standalone documents:
+The declaration example uses `--definitions` because it contains no theorems:
+
+```sh
+lake exe leaventex examples/InductiveStructures.lean --definitions --stdout
+```
+
+All notation examples also compile to a PDF as standalone documents:
 
 ```sh
 lake exe leaventex examples/Sets.lean --standalone -o Sets.tex
