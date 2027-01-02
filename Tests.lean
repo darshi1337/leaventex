@@ -81,6 +81,8 @@ def Set.Subset {α : Type} (s t : Set α) : Prop := ∀ x, Set.Mem x s → Set.M
 def Finset (α : Type) : Type := α → Prop
 def Finset.univ {α : Type} : Finset α := fun _ => True
 def Finset.sum {α : Type} (s : Finset α) (f : α → Int) : Int := 0
+def Finset.card {α : Type} (_ : Finset α) : Nat := 0
+instance {α : Type} : Union (Finset α) := ⟨fun s t x => s x ∨ t x⟩
 def deriv {α : Type} (f : α → α) (x : α) : α := f x
 
 theorem precedence (a b c : Nat) : a * (b + c) = a * b + a * c := by
@@ -104,6 +106,13 @@ theorem pair : Prod.fst (1, 2) = 1 := by rfl
 theorem sets (s t : Set Nat) : Set.Subset s t → Set.Subset s t := fun h => h
 
 theorem sums : Finset.sum Finset.univ (fun n : Nat => n) = 0 := rfl
+
+theorem card_variable (s : Finset Nat) : Finset.card s = 0 := rfl
+
+theorem card_compound (s t : Finset Nat) : Finset.card (s ∪ t) = 0 := rfl
+
+theorem card_unapplied (ss : List (Finset Nat)) :
+    List.map Finset.card ss = List.map Finset.card ss := rfl
 
 theorem derivative : deriv (fun x : Nat => x * x) 3 = 9 := by decide
 "#
@@ -139,6 +148,15 @@ unsafe def runTests : IO UInt32 := do
     checkContains "sets" (← renderIn result "sets") "\\subseteq"
     checkContains "powerset" (← renderIn result "sets") "\\mathcal{P}(\\mathbb{N})"
     checkContains "finset sum" (← renderIn result "sums") "\\sum_{n}\\ n = 0"
+    check "finset card of a variable"
+      (← renderIn result "card_variable")
+      "\\forall\\ s : \\mathrm{Finset}\\ \\mathbb{N},\\ |s| = 0"
+    check "finset card of a compound set"
+      (← renderIn result "card_compound")
+      "\\forall\\ s\\ t : \\mathrm{Finset}\\ \\mathbb{N},\\ |(s \\cup t)| = 0"
+    check "unapplied finset card keeps the fallback"
+      (← renderIn result "card_unapplied")
+      "\\forall\\ ss : \\mathrm{List}\\ \\mathrm{Finset}\\ \\mathbb{N},\\ \\mathrm{map}(\\operatorname{Finset.card}, ss) = \\mathrm{map}(\\operatorname{Finset.card}, ss)"
     checkContains "derivative" (← renderIn result "derivative") "\\mathrm{deriv}("
     -- Unknown constants: warn under `name`, fail under `error`.
     let unknown : Expr := mkApp (mkConst `NoSuchConstant) (mkNatLit 1)
