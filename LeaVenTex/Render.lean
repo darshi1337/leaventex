@@ -748,6 +748,12 @@ partial def knownConst (ctx : Ctx) (whole : Expr) (name : Name) (args : Array Ex
       let f ← renderExpr ctx (lastArg args 0)
       return some { tex := "\\mathrm{range}(" ++ f.tex ++ ")", prec := pApp }
     else return none
+  | `Finset.card =>
+    let vis := explicitArgs ctx name args
+    if vis.size == 1 then
+      let s ← renderExpr ctx vis[0]!
+      return some { tex := "|" ++ childTex s pAtom false ++ "|", prec := pAtom }
+    else return none
   -- Functions, pairs, lists ----------------------------------------------------
   | `Function.comp =>
     let vis := explicitArgs ctx name args

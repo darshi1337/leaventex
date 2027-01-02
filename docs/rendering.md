@@ -98,6 +98,7 @@ Runnable examples for sets, sums, derivatives, integrals and matrices live in
 | `Set.insert` | `\mathrm{insert}(a, s)` | |
 | `Set.image` | `f\,[\,s\,]` | |
 | `Set.range` | `\mathrm{range}(f)` | |
+| `Finset.card` | `\|s\|` | Argument is parenthesised unless it is an atom: `\|(s \cup t)\|` |
 
 ## Functions, pairs, lists and sums
 
