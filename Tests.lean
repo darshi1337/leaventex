@@ -34,6 +34,18 @@ def checkContains (label actual needle : String) : TestM Unit := do
     modify fun s => { s with failures := s.failures + 1 }
     IO.eprintln s!"FAIL {label}\n  expected substring: {needle}\n  actual: {actual}"
 
+def checkNotContains (label actual needle : String) : TestM Unit := do
+  modify fun s => { s with checks := s.checks + 1 }
+  if actual.contains needle then
+    modify fun s => { s with failures := s.failures + 1 }
+    IO.eprintln s!"FAIL {label}\n  unexpected substring: {needle}\n  actual: {actual}"
+
+def checkTrue (label : String) (condition : Bool) : TestM Unit := do
+  modify fun s => { s with checks := s.checks + 1 }
+  unless condition do
+    modify fun s => { s with failures := s.failures + 1 }
+    IO.eprintln s!"FAIL {label}"
+
 def countOccurrences (s needle : String) : Nat :=
   (s.splitOn needle).length - 1
 
@@ -106,6 +118,16 @@ theorem sets (s t : Set Nat) : Set.Subset s t → Set.Subset s t := fun h => h
 theorem sums : Finset.sum Finset.univ (fun n : Nat => n) = 0 := rfl
 
 theorem derivative : deriv (fun x : Nat => x * x) 3 = 9 := by decide
+"#
+
+/-- One declaration of every supported kind (`def` and `abbrev` are both
+definitions), with types the renderer handles without warnings. -/
+def declarationKindsSource : String :=
+  r#"def kindDef (n : Nat) : Nat := n + 1
+abbrev kindAbbrev : Type := Nat
+axiom kindAxiom : ∀ n : Nat, n = n
+opaque kindOpaque : Nat → Nat := fun n => n
+theorem kindTheorem (n : Nat) : n = n := rfl
 "#
 
 unsafe def runTests : IO UInt32 := do
@@ -252,6 +274,90 @@ unsafe def runTests : IO UInt32 := do
       modify (fun (s : TestState) => { s with failures := s.failures + 1 })
       IO.eprintln s!"FAIL a leading UTF-8 BOM should be ignored (items: {bomResult.items.size})"
       for e in bomResult.errors do IO.eprintln e
+    -- Declaration kinds and selection options, end to end: extraction keeps
+    -- every kind with its name, and the selection flags decide which
+    -- environment blocks and labels reach the document.
+    let kindResult ← extractFile declarationKindsSource "Kinds.lean"
+    checkTrue "kind fixture elaborates without errors" kindResult.errors.isEmpty
+    checkTrue "kind fixture elaborates without warnings" kindResult.messages.isEmpty
+    for e in kindResult.errors do IO.eprintln e
+    let extractedKinds := kindResult.items.map fun (item : Item) => (item.name.toString, item.kind)
+    let expectedKinds : Array (String × ItemKind) := #[
+      ("kindDef", .definition),
+      ("kindAbbrev", .definition),
+      ("kindAxiom", .axiom),
+      ("kindOpaque", .opaque),
+      ("kindTheorem", .theorem)
+    ]
+    check "kind fixture names and kinds" (reprStr extractedKinds) (reprStr expectedKinds)
+    let theoremsOnlyCfg := match LeaVenTex.Cli.parseArgs
+      ["--theorems-only", "Kinds.lean"] {} with
+      | .ok opts => opts.cfg
+      | .error _ => {}
+    checkTrue "--theorems-only sets theoremsOnly" theoremsOnlyCfg.theoremsOnly
+    let definitionsCfg := match LeaVenTex.Cli.parseArgs
+      ["--definitions", "Kinds.lean"] {} with
+      | .ok opts => opts.cfg
+      | .error _ => {}
+    checkTrue "--definitions sets includeDefinitions" definitionsCfg.includeDefinitions
+    let bothCfg := match LeaVenTex.Cli.parseArgs
+      ["--definitions", "--theorems-only", "Kinds.lean"] {} with
+      | .ok opts => opts.cfg
+      | .error _ => {}
+    check "default selection is theorems only"
+      (toString (selectedItems {} kindResult.items).size) "1"
+    check "--theorems-only selection"
+      (toString (selectedItems theoremsOnlyCfg kindResult.items).size) "1"
+    check "--definitions selection keeps every kind"
+      (toString (selectedItems definitionsCfg kindResult.items).size) "5"
+    check "--theorems-only overrides --definitions"
+      (toString (selectedItems bothCfg kindResult.items).size) "1"
+    -- Default and explicit theorems-only documents contain no definition,
+    -- axiom or opaque blocks or labels. (The preamble always defines the
+    -- environments, so check the \begin{...} blocks, not the names.)
+    for (label, cfg) in [("default", ({} : Config)), ("theorems-only", theoremsOnlyCfg)] do
+      let doc := buildDocument "Kinds.lean" kindResult.items cfg kindResult.env?
+      checkContains s!"{label} keeps the theorem block" doc.latex "\\begin{leaventexthm}"
+      checkContains s!"{label} keeps the theorem label" doc.latex
+        "\\label{leaventex:thm:kindTheorem}"
+      checkNotContains s!"{label} omits definition blocks" doc.latex "\\begin{leaventexdef}"
+      checkNotContains s!"{label} omits axiom blocks" doc.latex "\\begin{leaventexax}"
+      checkNotContains s!"{label} omits opaque blocks" doc.latex "\\begin{leaventexop}"
+      checkNotContains s!"{label} omits definition labels" doc.latex "\\label{leaventex:def:"
+      checkNotContains s!"{label} omits axiom labels" doc.latex "\\label{leaventex:ax:"
+      checkNotContains s!"{label} omits opaque labels" doc.latex "\\label{leaventex:op:"
+      checkTrue s!"{label} renders without warnings or errors"
+        (doc.warnings.isEmpty && doc.errors.isEmpty && doc.diagnostics.isEmpty)
+    -- --definitions renders every kind in its own environment with its own
+    -- label kind: def and abbrev share the definition block and label.
+    let definitionsDoc :=
+      buildDocument "Kinds.lean" kindResult.items definitionsCfg kindResult.env?
+    check "definitions definition blocks (def + abbrev)"
+      (toString (countOccurrences definitionsDoc.latex "\\begin{leaventexdef}")) "2"
+    check "definitions axiom blocks"
+      (toString (countOccurrences definitionsDoc.latex "\\begin{leaventexax}")) "1"
+    check "definitions opaque blocks"
+      (toString (countOccurrences definitionsDoc.latex "\\begin{leaventexop}")) "1"
+    check "definitions theorem blocks"
+      (toString (countOccurrences definitionsDoc.latex "\\begin{leaventexthm}")) "1"
+    checkContains "definitions def label" definitionsDoc.latex
+      "\\label{leaventex:def:kindDef}"
+    checkContains "definitions abbrev label" definitionsDoc.latex
+      "\\label{leaventex:def:kindAbbrev}"
+    checkContains "definitions axiom label" definitionsDoc.latex
+      "\\label{leaventex:ax:kindAxiom}"
+    checkContains "definitions opaque label" definitionsDoc.latex
+      "\\label{leaventex:op:kindOpaque}"
+    checkContains "definitions theorem label" definitionsDoc.latex
+      "\\label{leaventex:thm:kindTheorem}"
+    checkTrue "definitions renders without warnings or errors"
+      (definitionsDoc.warnings.isEmpty && definitionsDoc.errors.isEmpty &&
+        definitionsDoc.diagnostics.isEmpty)
+    checkEnvironmentBalance "definitions" definitionsDoc.latex
+    let definitionsDocAgain :=
+      buildDocument "Kinds.lean" kindResult.items definitionsCfg kindResult.env?
+    check "definitions output is deterministic"
+      definitionsDocAgain.latex definitionsDoc.latex
     -- Bundled notation examples must elaborate and render as documented.
     checkExample "examples/Sets.lean" [
       ("mem_union", r#"\forall\ x : \mathbb{N},\ s\ t : \mathcal{P}(\mathbb{N}),\ x \in s \cup t \leftrightarrow x \in s \lor x \in t"#),
