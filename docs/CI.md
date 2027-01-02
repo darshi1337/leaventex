@@ -15,7 +15,13 @@ lake exe render-tests      # render suite
 lake exe leaventex examples/Minimal.lean --stdout
 ```
 
-On Windows, one command runs the build, test build and tests:
+One command runs the build, test build and tests. On Linux and macOS:
+
+```sh
+bash scripts/check.sh
+```
+
+On Windows:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/check.ps1
@@ -165,8 +171,9 @@ No other secret is required. Workflows that do not need write access set
 - **Star gate**: star the repository, then push a commit or reopen the PR.
 - **Consistency versions**: update `lakefile.lean`, `CHANGELOG.md`,
   `lean-toolchain` and `README.md` together; see the `versions` job output.
-- **CI**: reproduce locally with `scripts/check.ps1`. A toolchain mismatch
-  usually means `lean-toolchain` changed without updating `Extract.lean`.
+- **CI**: reproduce locally with `scripts/check.sh` on Linux and macOS, or
+  `scripts/check.ps1` on Windows. A toolchain mismatch usually means
+  `lean-toolchain` changed without updating `Extract.lean`.
 - **docs**: the lychee check is offline; it only reports broken relative links.
 - **`startup_failure` with no jobs**: the workflow uses a trigger event that the
   repository's Actions event policy does not allow. See
