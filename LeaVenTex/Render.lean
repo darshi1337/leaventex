@@ -336,6 +336,8 @@ partial def collectListElements (e : Expr) : Option (List Expr) :=
 structure QGroup where
   names : Array String := #[]
   tyTex : String := ""
+  /-- The original type, kept to avoid grouping types that only render alike. -/
+  tyExpr : Expr := .sort .zero
   bi : BinderInfo := .default
   deriving Repr, Inhabited
 
@@ -429,13 +431,17 @@ partial def renderForall (ctx : Ctx) (e : Expr) : RM Rendered := do
         let disp := binderDisplay ctx n ty
         let groups :=
           if groups.isEmpty then
-            groups.push { names := #[disp], tyTex := tyR.tex, bi }
+            groups.push { names := #[disp], tyTex := tyR.tex, tyExpr := ty, bi }
           else
             let last := groups[groups.size - 1]!
-            if last.bi == bi && last.tyTex == tyR.tex then
+            -- The previous group's type lives outside its own binders. Lift it
+            -- into the current context before comparing, so a type that refers
+            -- to an earlier binder in this group can never be merged with it.
+            let alignedTy := last.tyExpr.liftLooseBVars 0 last.names.size
+            if last.bi == bi && alignedTy == ty && last.tyTex == tyR.tex then
               groups.set! (groups.size - 1) { last with names := last.names.push disp }
             else
-              groups.push { names := #[disp], tyTex := tyR.tex, bi }
+              groups.push { names := #[disp], tyTex := tyR.tex, tyExpr := ty, bi }
         go (ctx.push n disp) groups body
       else
         let tyR ← renderExpr ctx ty
