@@ -87,10 +87,21 @@ def identOfSyntax (stx : Syntax) : Option Name :=
     | some id => some id.getId
     | none => none
 
-/-- The declared name of a declaration: the `declId` child, optionally with universe names. -/
+/-- Find a declaration identifier nested inside optional parser nodes. -/
+partial def findDeclIdSyntax (stx : Syntax) : Option Syntax :=
+  if stx.getKind == ``Parser.Command.declId then
+    some stx
+  else
+    stx.getArgs.findSome? findDeclIdSyntax
+
+/-- The declared name of a declaration, when it has a source-level name. -/
 def declNameOf (decl : Syntax) : Option Name :=
-  if decl.getNumArgs < 2 then none
-  else identOfSyntax decl[1]
+  if decl.getKind == ``Parser.Command.«instance» then
+    (findDeclIdSyntax decl).bind identOfSyntax
+  else if decl.getNumArgs < 2 then
+    none
+  else
+    identOfSyntax decl[1]
 
 def declarationKind? (decl : Syntax) : Option ItemKind :=
   let k := decl.getKind
@@ -100,7 +111,8 @@ def declarationKind? (decl : Syntax) : Option ItemKind :=
   else if k == ``Parser.Command.«axiom» then some .axiom
   else if k == ``Parser.Command.«opaque» then some .opaque
   else if k == ``Parser.Command.«inductive» then some .inductive
-  else if k == ``Parser.Command.«structure» then some .structure
+  else if k == ``Parser.Command.classInductive ||
+      k == ``Parser.Command.«structure» then some .structure
   else if k == ``Parser.Command.«instance» then some .instance
   else none
 
@@ -256,6 +268,6 @@ unsafe def extractFile (input : String) (fileName : String) : IO ExtractResult :
             | none => pure ()
           | none => pure ()
       | _, _ => pure ()
-return { items, errors, messages, diagnostics, env? := some state.commandState.env }
+  return { items, errors, messages, diagnostics, env? := some state.commandState.env }
 
 end LeaVenTex
