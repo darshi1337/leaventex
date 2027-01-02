@@ -43,8 +43,10 @@ matching, what you see in the PDF is what Lean actually checked — not a guess.
   and quantifiers are grouped naturally.
 - **Familiar notation.** Arithmetic, equality, logic, sets, sums, limits, derivatives,
   integrals and matrices all have dedicated rendering.
-- **Clear provenance.** Each theorem, definition and axiom comes with its name, and
-  proofs can be attached as clearly-labelled listings when you want them.
+- **Clear provenance.** Theorems, definitions and axioms are rendered from their
+  elaborated types. Inductive types, structures, classes and named instances are
+  included as Lean source listings, preserving their constructors and fields.
+  Proofs can be attached as clearly-labelled listings when you want them.
 - **Deterministic output.** The same input always produces the same document, which
   makes it pleasant to keep in version control.
 - **Honest about limits.** Unknown notation is flagged with a warning instead of being
@@ -63,6 +65,10 @@ produces a valid LaTeX fragment or a complete, compilable document. The project 
 young and growing, and thoughtful contributions, bug reports and ideas are very welcome.
 
 LeaVenTex is built with Lean `v4.36.0` and needs no Mathlib for its core examples.
+Inductive types, structures, classes and named instances are included as source
+listings; anonymous instances and unsupported command forms are not emitted as
+separate declarations. See [the rendering reference](docs/rendering.md) for the
+current coverage and limitations.
 
 ## Getting involved
 

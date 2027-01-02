@@ -25,12 +25,18 @@ def theoremEnvironment : ItemKind → String
   | .definition => "leaventexdef"
   | .axiom => "leaventexax"
   | .opaque => "leaventexop"
+  | .inductive => "leaventexind"
+  | .structure => "leaventexstr"
+  | .instance => "leaventexinst"
 
 def labelKind : ItemKind → String
   | .theorem => "thm"
   | .definition => "def"
   | .axiom => "ax"
   | .opaque => "op"
+  | .inductive => "ind"
+  | .structure => "str"
+  | .instance => "inst"
 
 /-- Encode a declaration name into a LaTeX-safe, collision-free label part.
 Alphanumeric characters and dots are kept; every other character becomes an
@@ -83,30 +89,43 @@ def warningComment (w : Warning) : String :=
   let msg := w.message.replace "\n" " "
   "% WARNING" ++ decl ++ ": " ++ msg
 
-def itemBlock (cfg : Config) (item : Item) (statement : Rendered) : String :=
-  let env := theoremEnvironment item.kind
-  let name := "$" ++ texName item.name ++ "$"
-  let labelBlock :=
-    if cfg.labels then
-      "\n\\label{" ++ labelFor item ++ "}"
-    else
-      ""
-  let statementBlock :=
-    "\\begin{" ++ env ++ "}[" ++ name ++ "]" ++ labelBlock ++ "\n" ++
-    "\\[\n  " ++ statement.tex ++ "\n\\]\n" ++
-    "\\end{" ++ env ++ "}"
-  let proofBlock :=
-    if cfg.includeProofs then
-      match item.proofSource? with
-      | some proof =>
-        "\n\\begin{proof}[Lean proof source]\n" ++
-        "The following is the original Lean proof. It is code, not mathematical prose; " ++
-        "Unicode notation is shown with its mathematical symbol so the listing compiles with pdfLaTeX.\n" ++
-        "\\begin{lstlisting}\n" ++ texListing proof ++ "\n\\end{lstlisting}\n" ++
-        "\\end{proof}"
-      | none => ""
-    else ""
-  statementBlock ++ proofBlock
+def itemBlock (cfg : Config) (item : Item) (statement? : Option Rendered) : String :=
+  match item.kind with
+  | .inductive | .structure | .instance =>
+    let kindLabel := match item.kind with
+      | .inductive => "Inductive type"
+      | .structure => "Structure"
+      | .instance => "Instance"
+      | _ => "Declaration"
+    "\\subsection*{" ++ kindLabel ++ ": \\texttt{" ++
+      texEscapeText item.name.toString ++ "}}\n" ++
+    "\\begin{lstlisting}\n" ++ texListing item.source ++
+    "\n\\end{lstlisting}"
+  | _ =>
+    let statement := statement?.getD { tex := "", prec := pAtom }
+    let env := theoremEnvironment item.kind
+    let name := "$" ++ texName item.name ++ "$"
+    let labelBlock :=
+      if cfg.labels then
+        "\n\\label{" ++ labelFor item ++ "}"
+      else
+        ""
+    let statementBlock :=
+      "\\begin{" ++ env ++ "}[" ++ name ++ "]" ++ labelBlock ++ "\n" ++
+      "\\[\n  " ++ statement.tex ++ "\n\\]\n" ++
+      "\\end{" ++ env ++ "}"
+    let proofBlock :=
+      if cfg.includeProofs then
+        match item.proofSource? with
+        | some proof =>
+          "\n\\begin{proof}[Lean proof source]\n" ++
+          "The following is the original Lean proof. It is code, not mathematical prose; " ++
+          "Unicode notation is shown with its mathematical symbol so the listing compiles with pdfLaTeX.\n" ++
+          "\\begin{lstlisting}\n" ++ texListing proof ++ "\n\\end{lstlisting}\n" ++
+          "\\end{proof}"
+        | none => ""
+      else ""
+    statementBlock ++ proofBlock
 
 def appendixBlock (items : Array Item) : String :=
   let parts := items.map fun item =>
@@ -131,24 +150,27 @@ def buildDocument (sourceName : String) (items : Array Item) (cfg : Config)
   let locals : NameSet := selected.foldl (fun acc item => acc.insert item.name) {}
 
   for item in selected do
-    let (statement, ws, es) := renderWithConfig cfg (some item.name) item.type env? locals
-    warnings := warnings ++ ws
-    errors := errors ++ es
-    for w in ws do
-      diagnostics := diagnostics.push {
-        severity := .warning
-        message := w.message
-        file := some sourceName
-        range := item.range?
-      }
-    for e in es do
-      diagnostics := diagnostics.push {
-        severity := .error
-        message := e
-        file := some sourceName
-        range := item.range?
-      }
-    rendered := rendered.push (item.name.getPrefix, itemBlock cfg item statement)
+    if item.kind == .inductive || item.kind == .structure || item.kind == .instance then
+      rendered := rendered.push (item.name.getPrefix, itemBlock cfg item none)
+    else
+      let (statement, ws, es) := renderWithConfig cfg (some item.name) item.type env? locals
+      warnings := warnings ++ ws
+      errors := errors ++ es
+      for w in ws do
+        diagnostics := diagnostics.push {
+          severity := .warning
+          message := w.message
+          file := some sourceName
+          range := item.range?
+        }
+      for e in es do
+        diagnostics := diagnostics.push {
+          severity := .error
+          message := e
+          file := some sourceName
+          range := item.range?
+        }
+      rendered := rendered.push (item.name.getPrefix, itemBlock cfg item (some statement))
 
   let mut blocks : Array String := #[]
   if cfg.groupNamespaces then

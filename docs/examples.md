@@ -1,8 +1,8 @@
 # Notation examples
 
-Five small, self-contained files under `examples/` show the
-name-recognised renderers in action without requiring Mathlib (a sixth,
-[`examples/LibraryUsage.lean`](../examples/LibraryUsage.lean), shows
+Self-contained files under `examples/` show the name-recognised renderers
+and supported declaration forms in action without requiring Mathlib
+([`examples/LibraryUsage.lean`](../examples/LibraryUsage.lean) shows
 [using the library directly](library.md)):
 
 | File | Family |
@@ -12,6 +12,7 @@ name-recognised renderers in action without requiring Mathlib (a sixth,
 | [`examples/Derivatives.lean`](../examples/Derivatives.lean) | `deriv` and `HasDerivAt` |
 | [`examples/Integrals.lean`](../examples/Integrals.lean) | definite and Bochner integrals |
 | [`examples/Matrices.lean`](../examples/Matrices.lean) | matrix types, multiplication, transpose, determinant |
+| [`examples/InductiveStructures.lean`](../examples/InductiveStructures.lean) | inductive types, parameterised constructors, structures, classes, named instances |
 
 Each file starts with local stubs that use the same constant names as Mathlib
 (`Set.Mem`, `Finset.sum`, `deriv`, `intervalIntegral.integral`, `Matrix.det`,
@@ -26,7 +27,13 @@ Run any example with:
 lake exe leaventex examples/Sets.lean --stdout
 ```
 
-All five also compile to a PDF as standalone documents:
+The declaration example uses `--definitions` because it contains no theorems:
+
+```sh
+lake exe leaventex examples/InductiveStructures.lean --definitions --stdout
+```
+
+All notation examples also compile to a PDF as standalone documents:
 
 ```sh
 lake exe leaventex examples/Sets.lean --standalone -o Sets.tex
