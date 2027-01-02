@@ -141,7 +141,7 @@ unsafe def runTests : IO UInt32 := do
       "\\forall\\ a\\ b\\ n : \\mathbb{N},\\ a + n + b = a + b + n"
     checkContains "dependent binder grouping"
       (← renderIn result "dependent_grouping")
-      "i\\\\ j :"
+      "i\\ j :"
     checkContains "mixed dependent binder types"
       (← renderIn result "dependent_mixed_types")
       "i :"
